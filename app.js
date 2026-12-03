@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.3';
+const VERSAO = '1.19.4';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -700,7 +700,7 @@ async function autoMec(data) {
   const ex = D.designacoes.find(d => d.data === data), o = { ...(ex || {}), data };
   const usados = ocupadosEm(data); [o.mesa1, o.mesa2, o.indicador, o.seguranca, ...nomesDe(o.volantes)].filter(Boolean).forEach(n => usados.add(n));
   const aptos = cfg().mesaAptos || MESA_APTOS, marcar = [];
-  const pega = (cat, f) => { const p = escolher(cat, usados, f); if (p) { usados.add(p.nome); marcar.push([p, cat]); } return p ? p.nome : ''; };
+  const pega = (cat, f) => { const p = escolher(cat, usados, f, data); if (p) { usados.add(p.nome); marcar.push([p, cat]); } return p ? p.nome : ''; };
   const mesa = p => aptos.some(a => norm(a) === norm(p.nome)), irmaoBat = p => homem(p) && batizado(p);
   if (!o.mesa1) o.mesa1 = pega('mesa', mesa);
   if (!o.mesa2) o.mesa2 = pega('mesa', mesa);
@@ -770,10 +770,10 @@ const GRUPO_CAT = { indicador: 'mec', seguranca: 'mec', volante: 'mec', mesa: 'm
 function escolher(cat, usados, filtro = () => true, data = '') {
   const g = GRUPO_CAT[cat] || cat;
   // quem fez há mais tempo (no mesmo tipo de designação) vem primeiro; depois quem fez menos vezes
-  // nas mecânicas, áudio e vídeo também conta: quem fez a mesa recentemente fica por último para indicador/segurança/volante
-  const ult = x => g === 'mec' ? [x.g_mec || '', x.g_mesa || ''].sort().pop() : (x['g_' + g] || x[cat] || '');
-  const qtd = x => g === 'mec' ? (x.n_mec || 0) + (x.n_mesa || 0) : (x['n_' + g] || 0);
-  const chave = id => { const x = histDe(id); return [ult(x), String(qtd(x)).padStart(4, '0'), x.ultima || ''].join('|'); };
+  // mecânicas: cada função tem seu rodízio; quem já teve qualquer designação mecânica na mesma semana fica por último
+  const mecAntes = x => [x.g_mec || '', x.g_mesa || ''].sort().pop();
+  const naSemana = x => (g === 'mec' || g === 'mesa') && data && mecAntes(x) && Math.abs(daysBetween(mecAntes(x), data)) < 7 ? '1' : '0';
+  const chave = id => { const x = histDe(id); return [naSemana(x), x['g_' + g] || x[cat] || '', String(x['n_' + g] || 0).padStart(4, '0'), x.ultima || ''].join('|'); };
   const c = D.publicadores.filter(p => podeParte(p) && REGRA[cat](p) && filtro(p) && !usados.has(p.nome) && !usados.has(curto(p.nome)));
   if (!c.length) return null;
   c.sort((a, b) => chave(a.id).localeCompare(chave(b.id)));
