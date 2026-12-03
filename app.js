@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.18.0';
+const VERSAO = '1.19.0';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -80,8 +80,13 @@ const pubs = () => [...D.publicadores].sort((a, b) => (a.nome || '').localeCompa
 const meP = () => D.publicadores.find(p => p.id === S.me);
 const myName = () => (meP() || {}).nome || '';
 const splitNames = n => String(n || '').toLowerCase().split(/[,/;&+]| e /).map(x => x.trim()).filter(Boolean);
-const isMe = n => { const m = myName().trim().toLowerCase(); return !!m && splitNames(n).includes(m); };
-const nameTag = n => isMe(n) ? `<span class="me">${esc(n)}</span>` : esc(n || '—');
+// nome curto para exibir: primeiro nome + sobrenome (mantém "dos", "de"... antes do último)
+const curto = n => { const t = String(n || '').trim().split(/\s+/); if (t.length <= 2) return t.join(' '); const lig = /^(de|da|do|dos|das|e)$/i.test(t[t.length - 2]); return [t[0], ...(lig ? [t[t.length - 2]] : []), t[t.length - 1]].join(' '); };
+const curtoLista = n => String(n || '').split(/(\s*[,/;&+]\s*|\s+e\s+)/).map((t, i) => i % 2 ? t : curto(t)).join('');
+const nrm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const mesmaPessoa = (a, b) => { const x = nrm(a), y = nrm(b); if (!x || !y) return false; if (x === y || nrm(curto(a)) === nrm(curto(b))) return true; const p = x.split(' '), q = y.split(' '); return p[0] === q[0] && p[p.length - 1] === q[q.length - 1]; };
+const isMe = n => { const m = myName(); return !!m && splitNames(n).some(x => mesmaPessoa(x, m)); };
+const nameTag = n => { if (!n) return '—'; return String(n).split(/(\s*[,/;&+]\s*|\s+e\s+)/).map((t, i) => i % 2 ? esc(t) : (t.trim() ? (mesmaPessoa(t, myName()) ? `<mark class="me">${esc(curto(t))}</mark>` : esc(curto(t))) : '')).join(''); };
 const CARGOS = {
   admin: ['Administrador', 'Cadastra pessoas, define cargos e vê os PINs'],
   superintendente: ['Superintendente', 'Vê tudo no app, mas não edita nada'],
@@ -561,7 +566,7 @@ VIEWS.vmcDet = () => {
   const sec = k => { const S2 = SECS[k], list = ps.filter(p => p.s === k);
     return `<div class="ph" style="--c:${S2.c};--bg:${S2.bg}"><span class="pi">${S2.ic}</span><span class="sp">${S2.t}</span>${k === 'vida' && x.canticoMeio ? `<span class="pc">${esc(x.canticoMeio)}</span>` : ''}</div>` +
       list.map(p => { n++; const ebc = /estudo b[ií]blico/i.test(p.t);
-        const right = ebc ? `<small>Dirigente</small> ${nameTag(p.n)}${p.n2 ? ` <small>Leitor</small> ${nameTag(p.n2)}` : ''}` : nameTag(p.n) + (p.n2 ? ' & ' + nameTag(p.n2) : '');
+        const right = ebc ? `<span class="ebc2"><span><small>Dirigente</small> ${nameTag(p.n)}</span>${p.n2 ? `<span><small>Leitor</small> ${nameTag(p.n2)}</span>` : ''}</span>` : nameTag(p.n) + (p.n2 ? ' & ' + nameTag(p.n2) : '');
         return line(hm(out[p.i]), `${n}. ${esc(p.t)}${p.m ? ` (${esc(p.m)} min.)` : ''}`, right, S2.bg, S2.c); }).join(''); };
   return `<div class="det-head"><b>${fmtLong(x.data)}</b><span>${esc(hm(toMin(x.hora || cfg().horaVmc || '19:30')))}</span>${adminBtns('vmc', x.id)}</div>
     ${ev ? `<div class="banner">${esc(ev.titulo)}: ${esc(ev.texto || 'sem reunião na congregação nesta semana.')}</div>` : ''}
@@ -793,15 +798,15 @@ async function imagemVmc(id) {
   const { rows, out, ps } = vmcHorarios(x), hm2 = m => { const h = Math.floor(m / 60), mm = m % 60; return `${h > 12 ? h - 12 : h}:${String(mm).padStart(2, '0')}`; };
   const W = 1080, P = 38, RH = 46, cv = document.createElement('canvas'), c = cv.getContext('2d');
   const SEC = { tesouros: ['TESOUROS DA PALAVRA DE DEUS', '#3d7f86', '#d3e7e8', '#7cb2b7', '◆'], ministerio: ['FAÇA SEU MELHOR NO MINISTÉRIO', '#c08a12', '#f7efde', '#e3bf6a', '✿'], vida: ['NOSSA VIDA CRISTÃ', '#c0392b', '#f4dcdc', '#e08a8a', '♣'] };
-  const linhas = [['bar'], ['row', hm2(rows.ini), x.canticoIni || 'Cântico', 'Oração inicial', x.oracaoIni, '#dbe6f4', '#a9c3e6'], ['row', hm2(rows.coment), 'Comentários iniciais', 'Presidente', x.presidente, '#dbe6f4', '#a9c3e6']];
+  const linhas = [['bar'], ['row', hm2(rows.ini), x.canticoIni || 'Cântico', 'Oração inicial', curtoLista(x.oracaoIni), '#dbe6f4', '#a9c3e6'], ['row', hm2(rows.coment), 'Comentários iniciais', 'Presidente', curtoLista(x.presidente), '#dbe6f4', '#a9c3e6']];
   let n = 0;
   for (const k of ['tesouros', 'ministerio', 'vida']) { const S2 = SEC[k], list = ps.filter(p => p.s === k); if (!list.length) continue;
     linhas.push(['sec', S2, k === 'vida' ? x.canticoMeio : '']);
     for (const p of list) { n++; const ebc = /estudo b[ií]blico/i.test(p.t), nl = /necessidades locais/i.test(p.t) && k === 'vida';
       const t = `${nl ? '' : n + '. '}${p.t}${/joias/i.test(p.t) && x.leitura ? ' ' + x.leitura : ''}${p.m ? ` (${p.m} min.)` : ''}`;
-      linhas.push(['row', hm2(out[p.i]), t, ebc ? 'Dirigente' : '', ebc ? [p.n, 'Leitor', p.n2] : (p.n ? p.n + (p.n2 ? ' & ' + p.n2 : '') : ''), S2[2], S2[3]]); } }
-  linhas.push(['gap'], ['row', hm2(rows.revisao), 'Revisão / Prévia / Anúncios (3 min)', '', '', '#dbe6f4', '#a9c3e6'], ['row', hm2(rows.final), x.canticoFim || 'Cântico', 'Oração final', x.oracaoFim, '#dbe6f4', '#a9c3e6']);
-  const H = 150 + linhas.reduce((a, l) => a + (l[0] === 'sec' ? 58 : l[0] === 'bar' ? 56 : l[0] === 'gap' ? 10 : RH), 0) + 30;
+      linhas.push(['row', hm2(out[p.i]), t, ebc ? 'Dirigente' : '', ebc ? [curtoLista(p.n), 'Leitor', curtoLista(p.n2)] : (p.n ? curtoLista(p.n) + (p.n2 ? ' & ' + curtoLista(p.n2) : '') : ''), S2[2], S2[3], ebc]); } }
+  linhas.push(['gap'], ['row', hm2(rows.revisao), 'Revisão / Prévia / Anúncios (3 min)', '', '', '#dbe6f4', '#a9c3e6'], ['row', hm2(rows.final), x.canticoFim || 'Cântico', 'Oração final', curtoLista(x.oracaoFim), '#dbe6f4', '#a9c3e6']);
+  const H = 150 + linhas.reduce((a, l) => a + (l[0] === 'sec' ? 58 : l[0] === 'bar' ? 56 : l[0] === 'gap' ? 10 : l[7] ? RH * 2 - 10 : RH), 0) + 30;
   cv.width = W; cv.height = H; c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
   const F = (w, sz) => `${w} ${sz}px "Segoe UI", Calibri, Roboto, Arial, sans-serif`;
   c.fillStyle = '#111'; c.font = F(700, 30); c.textBaseline = 'middle'; c.fillText('Programação da reunião de meio de semana', P, 70);
@@ -816,16 +821,16 @@ async function imagemVmc(id) {
       c.fillStyle = cor; c.font = F(700, 25); c.fillText(t, P + 66, y + 27);
       if (l[2]) { c.fillStyle = '#111'; c.font = F(500, 22); c.textAlign = 'right'; c.fillText(fit(l[2], 430), W - P - 12, y + 27); c.textAlign = 'left'; }
       y += 58; continue; }
-    const [, hora, txt, rot, nome, bg, tbg] = l;
-    c.fillStyle = bg; c.fillRect(P, y, W - 2 * P, RH - 4); c.fillStyle = tbg; c.fillRect(P, y, 52, RH - 4);
+    const [, hora, txt, rot, nome, bg, tbg, dois] = l, rh = dois ? RH * 2 - 10 : RH;
+    c.fillStyle = bg; c.fillRect(P, y, W - 2 * P, rh - 4); c.fillStyle = tbg; c.fillRect(P, y, 52, rh - 4);
     c.fillStyle = '#1a2b4a'; c.font = F(700, 21); c.textAlign = 'center'; c.fillText(hora, P + 26, y + RH / 2 - 2); c.textAlign = 'left';
-    const seg = Array.isArray(nome) ? [[nome[2] || '', 400], ['Leitor', 700], [nome[0] || '', 400], ['Dirigente', 700]] : [[nome || '', 400], [rot || '', 700]];
-    let larg = 0; for (const [t, w] of seg) if (t) { c.font = F(w, w === 700 ? 17 : 22); larg += c.measureText(t).width + (w === 700 ? 8 : 14); }
+    const linhasNome = dois ? [[['Dirigente', 700], [nome[0] || '', 400]], [['Leitor', 700], [nome[2] || '', 400]]] : [[[rot || '', 700], [nome || '', 400]]];
+    let larg = 0; for (const ln of linhasNome) { let w2 = 0; for (const [t, w] of ln) if (t) { c.font = F(w, w === 700 ? 17 : 22); w2 += c.measureText(t).width + 10; } larg = Math.max(larg, w2); }
     let fs = 22, maxw = W - 2 * P - 66 - larg - 24; c.font = F(400, fs); while (c.measureText(txt).width > maxw && fs > 16) { fs--; c.font = F(400, fs); }
     c.fillStyle = '#111'; c.fillText(fit(txt, maxw), P + 66, y + RH / 2 - 2);
-    c.textAlign = 'right'; let xr = W - P - 12;
-    for (const [t, w] of seg) { if (!t) continue; c.font = F(w, w === 700 ? 17 : 22); c.fillStyle = '#111'; c.fillText(t, xr, y + RH / 2 - 2); xr -= c.measureText(t).width + (w === 700 ? 8 : 14); }
-    c.textAlign = 'left'; y += RH;
+    linhasNome.forEach((ln, k) => { c.textAlign = 'right'; let xr = W - P - 12; const yy = y + RH / 2 - 2 + k * (RH - 10);
+      for (const [t, w] of [...ln].reverse()) { if (!t) continue; c.font = F(w, w === 700 ? 17 : 22); c.fillStyle = '#111'; c.fillText(t, xr, yy); xr -= c.measureText(t).width + 10; } });
+    c.textAlign = 'left'; y += rh;
   }
   const blob = await new Promise(r => cv.toBlob(r, 'image/png')), nomeArq = `Vida-e-Ministerio_${x.data}.png`;
   try { const f = new File([blob], nomeArq, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Programação' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
