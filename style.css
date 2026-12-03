@@ -243,7 +243,9 @@ nav.tabs button span{font-size:9px;letter-spacing:0;white-space:nowrap}
 .mapwrap{text-align:center;margin:10px 0}
 .mapbox{position:relative;display:inline-block;max-width:100%;vertical-align:top;cursor:zoom-in;border:2px solid var(--ink);background:var(--ink);line-height:0}
 .mapbox img{display:block;max-width:100%;max-height:420px;width:auto;height:auto}
-.mapbox.big{cursor:default;touch-action:pan-y pinch-zoom}
+.mapbox.big{cursor:default;touch-action:pan-y;transform-origin:0 0;will-change:transform}
+.mapbox.big.zoom{touch-action:none}
+.mapwrap{overflow:hidden}
 .mapbox.big img{max-height:66vh}
 .mapbox.drawing{touch-action:none;cursor:crosshair;outline:3px solid #1e88ff;outline-offset:2px}
 .mapbox svg.feito{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -334,3 +336,10 @@ body:has(#modal:not(.hidden)){overflow:hidden}
 /* nome da pessoa grifado nas designações */
 mark.me,.me{background:#ffe600;color:#0d0d0d;padding:0 4px;border-radius:2px;box-shadow:none;font-weight:700}
 .ebc2{display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px;line-height:1.3}
+
+/* sem zoom da página no iOS/Android: tela sempre no tamanho certo */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;max-width:100vw}
+body{overflow-x:hidden;max-width:100vw;touch-action:pan-x pan-y}
+button,a,.btn,input,select,textarea,label{touch-action:manipulation}
+input,select,textarea,.f input,.f select,.f textarea{font-size:16px!important}
+img,canvas,video,svg{max-width:100%}

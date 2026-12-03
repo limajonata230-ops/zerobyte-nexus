@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.5';
+const VERSAO = '1.19.6';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -1076,12 +1076,24 @@ function terrMapa(id) {
   const redraw = () => { svg.innerHTML = feito.map(f => `<polyline points="${ptsTxt(f)}"/>`).join('') + '<polyline id="mz_live" points=""/>'; };
   const salvar = async () => { mudou = false; try { await store.put('territorios', id, { ...D.territorios.find(x => x.id === id), feito: feitoDB(feito) }); } catch (e) { mudou = true; toast('Não consegui salvar a marcação. Verifique a internet.'); } };
   const uv = e => { const r = box.getBoundingClientRect(); return [Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 1e4) / 1e4, Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 1e4) / 1e4]; };
+  // zoom com dois dedos só no mapa (a página não dá zoom)
+  { let z = 1, tx = 0, ty = 0; const pts = new Map(); let ini = null;
+    const apl = () => { box.style.transform = z > 1 ? `translate(${tx}px,${ty}px) scale(${z})` : ''; box.classList.toggle('zoom', z > 1); };
+    const lim = () => { const w = box.offsetWidth, h = box.offsetHeight; tx = Math.min(0, Math.max(w - w * z, tx)); ty = Math.min(0, Math.max(h - h * z, ty)); };
+    box.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { live = null; const [a, b] = [...pts.values()]; ini = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z, tx, ty, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; } else if (pts.size === 1 && !modo && z > 1) ini = { pan: true, x: e.clientX, y: e.clientY, tx, ty }; }, true);
+    box.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2 && ini && ini.d) { e.stopImmediatePropagation(); const [a, b] = [...pts.values()], r = box.parentNode.getBoundingClientRect(), d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        z = Math.min(5, Math.max(1, ini.z * d / ini.d)); const ox = ini.cx - r.left - box.offsetLeft, oy = ini.cy - r.top - box.offsetTop; tx = ox - (ox - ini.tx) * z / ini.z; ty = oy - (oy - ini.ty) * z / ini.z; lim(); apl(); }
+      else if (ini && ini.pan) { tx = ini.tx + e.clientX - ini.x; ty = ini.ty + e.clientY - ini.y; lim(); apl(); } }, true);
+    const solta = e => { pts.delete(e.pointerId); if (pts.size < 2) ini = null; if (z <= 1.02) { z = 1; tx = ty = 0; apl(); } };
+    box.addEventListener('pointerup', solta, true); box.addEventListener('pointercancel', solta, true);
+    box.addEventListener('dblclick', () => { z = 1; tx = ty = 0; apl(); }); }
   if (pode) {
     const bd = $('#mz_draw');
     bd.onclick = () => { modo = !modo; box.classList.toggle('drawing', modo); bd.classList.toggle('ok', modo); bd.textContent = modo ? '✔ Concluir marcação' : '✏️ Marcar o que foi feito'; if (!modo && mudou) salvar().then(() => toast('Marcações salvas')); };
     $('#mz_undo').onclick = () => { if (!feito.length) return; feito.pop(); redraw(); mudou = true; salvar(); };
     $('#mz_clear').onclick = e => { if (!feito.length || !confirmInline(e.currentTarget)) return; feito = []; redraw(); mudou = true; salvar(); };
-    box.addEventListener('pointerdown', e => { if (!modo) return; e.preventDefault(); box.setPointerCapture(e.pointerId); live = [uv(e)]; });
+    box.addEventListener('pointerdown', e => { if (!modo || !e.isPrimary) return; e.preventDefault(); box.setPointerCapture(e.pointerId); live = [uv(e)]; });
     box.addEventListener('pointermove', e => { if (!modo || !live) return; const p = uv(e), q = live[live.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.004) { live.push(p); $('#mz_live').setAttribute('points', live.map(v => v.join(',')).join(' ')); } });
     const fim = () => { if (!live) return; if (live.length > 1) { feito.push({ p: live, por: myName(), data: today() }); mudou = true; } live = null; redraw(); };
     box.addEventListener('pointerup', fim); box.addEventListener('pointercancel', fim);
@@ -1751,6 +1763,10 @@ async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 // atalhos para manutenção pelo console do navegador
+// impede zoom da página (pinça e toque duplo); o mapa do território tem zoom próprio
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !e.target.closest('.mapbox.big')) e.preventDefault(); }, { passive: false });
+let ultToque = 0; document.addEventListener('touchend', e => { const t = Date.now(); if (t - ultToque < 300 && !e.target.closest('input,textarea,select')) e.preventDefault(); ultToque = t; }, { passive: false });
 window.__zb = { HC, marcarHist, ocupadosEm, parseApostila, aplicarSemanas, autoVmc, autoMec, catParte, limpezaDe, dados: () => D, store: () => store };
 start();
 })();
