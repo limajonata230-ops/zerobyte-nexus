@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.1';
+const VERSAO = '1.19.2';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -709,7 +709,7 @@ async function autoMec(data) {
   const vol = nomesDe(o.volantes); while (vol.length < 2) { const n = pega('volante', irmaoBat); if (!n) break; vol.push(n); } o.volantes = vol.join(', ');
   if (!marcar.length) return 0;
   delete o.id; await store.put('designacoes', ex && ex.id, o);
-  for (const [p, cat] of marcar) { const h = D.histDesig.find(y => y.id === p.id) || {}; const n = { ...h, [cat]: data, ultima: data, total: (h.total || 0) + 1, nome: p.nome }; delete n.id; await store.put('histDesig', p.id, n); }
+  await marcarHist(marcar, data);
   return marcar.length;
 }
 async function autoTudo(col) {
@@ -763,13 +763,26 @@ function catParte(p) {
 const REGRA = { presidente: p => homem(p) && nomeado(p), oracao: p => homem(p) && batizado(p), tesouros: p => homem(p) && nomeado(p), joias: p => homem(p) && nomeado(p),
   leitura: p => homem(p), ministerio: p => true, minConsid: p => homem(p) && nomeado(p), minDiscurso: p => homem(p) && batizado(p), vida: p => homem(p) && nomeado(p), ebc: p => homem(p) && nomeado(p), ebcLeitor: p => homem(p) && batizado(p),
   mesa: p => homem(p), indicador: p => homem(p) && batizado(p), seguranca: p => homem(p) && batizado(p), volante: p => homem(p) && batizado(p) };
-function escolher(cat, usados, filtro = () => true) {
-  const h = id => (D.histDesig.find(x => x.id === id) || {}), ult = id => { const x = h(id); return (x[cat] || '') + '|' + (x.ultima || ''); };
-  const c = D.publicadores.filter(p => podeParte(p) && REGRA[cat](p) && filtro(p) && !usados.has(p.nome));
+// histórico local: atualiza na hora (não espera o banco), para o rodízio funcionar ao preencher várias datas seguidas
+const HC = {};
+const histDe = id => HC[id] || D.histDesig.find(x => x.id === id) || {};
+const GRUPO_CAT = { indicador: 'mec', seguranca: 'mec', volante: 'mec', mesa: 'mesa', oracao: 'oracao' };
+function escolher(cat, usados, filtro = () => true, data = '') {
+  const g = GRUPO_CAT[cat] || cat;
+  // quem fez há mais tempo (no mesmo tipo de designação) vem primeiro; depois quem fez menos vezes
+  const chave = id => { const x = histDe(id); return [(x['g_' + g] || x[cat] || ''), String(x['n_' + g] || 0).padStart(4, '0'), x.ultima || ''].join('|'); };
+  const c = D.publicadores.filter(p => podeParte(p) && REGRA[cat](p) && filtro(p) && !usados.has(p.nome) && !usados.has(curto(p.nome)));
   if (!c.length) return null;
-  c.sort((a, b) => ult(a.id).localeCompare(ult(b.id)) || Math.random() - .5);
-  const menor = ult(c[0].id), empate = c.filter(p => ult(p.id) === menor);
+  c.sort((a, b) => chave(a.id).localeCompare(chave(b.id)));
+  const menor = chave(c[0].id), empate = c.filter(p => chave(p.id) === menor);
   return empate[Math.floor(Math.random() * empate.length)];
+}
+async function marcarHist(marcar, data) {
+  for (const [p, cat] of marcar) {
+    const g = GRUPO_CAT[cat] || cat, h = histDe(p.id);
+    const n = { ...h, [cat]: data, ['g_' + g]: data, ['n_' + g]: (h['n_' + g] || 0) + 1, ultima: data, total: (h.total || 0) + 1, nome: p.nome };
+    delete n.id; HC[p.id] = n; await store.put('histDesig', p.id, n);
+  }
 }
 async function autoVmc(id, quieto) {
   const x = D.vmc.find(v => v.id === id); if (!x) return;
@@ -788,7 +801,7 @@ async function autoVmc(id, quieto) {
   if (!o.oracaoIni) o.oracaoIni = pega('oracao');
   if (!o.oracaoFim) o.oracaoFim = pega('oracao');
   await store.put('vmc', id, o);
-  for (const [p, cat] of marcar) { const h = D.histDesig.find(y => y.id === p.id) || {}; const n = { ...h, [cat]: x.data, ultima: x.data, total: (h.total || 0) + 1, nome: p.nome }; delete n.id; await store.put('histDesig', p.id, n); }
+  await marcarHist(marcar, x.data);
   if (!quieto) toast(`${marcar.length} designações preenchidas${semSexo ? ` · ${semSexo} sem "irmão/irmã" ficaram de fora` : ''}`);
   return marcar.length;
 }
@@ -1731,6 +1744,6 @@ async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 // atalhos para manutenção pelo console do navegador
-window.__zb = { parseApostila, aplicarSemanas, autoVmc, autoMec, catParte, limpezaDe, dados: () => D, store: () => store };
+window.__zb = { HC, marcarHist, ocupadosEm, parseApostila, aplicarSemanas, autoVmc, autoMec, catParte, limpezaDe, dados: () => D, store: () => store };
 start();
 })();
