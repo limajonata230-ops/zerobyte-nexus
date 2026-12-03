@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.6';
+const VERSAO = '1.19.7';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);

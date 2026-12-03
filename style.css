@@ -343,3 +343,6 @@ body{overflow-x:hidden;max-width:100vw;touch-action:pan-x pan-y}
 button,a,.btn,input,select,textarea,label{touch-action:manipulation}
 input,select,textarea,.f input,.f select,.f textarea{font-size:16px!important}
 img,canvas,video,svg{max-width:100%}
+/* puxar a tela além do fim: sem faixa clara — em cima fica azul (cabeçalho), embaixo fica preto (barra de abas) */
+html{background:linear-gradient(to bottom,#1446e0 0,#1446e0 50%,#0d0d0d 50%,#0d0d0d 100%)!important;background-attachment:fixed!important;overscroll-behavior:none}
+body{background-color:var(--paper);background-image:var(--hatch-light);min-height:100vh;min-height:100dvh;overscroll-behavior:none}
