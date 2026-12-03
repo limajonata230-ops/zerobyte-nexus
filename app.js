@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.17.0';
+const VERSAO = '1.18.0';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -522,7 +522,7 @@ function meetingList(col, n) {
     return `<button class="link-row" data-go="${col}Det" data-p="${esc(x.id)}" data-from="programas"><span class="sp"><b class="reg">${fmtLong(x.data)}</b>${ev ? `<small>${esc(ev.titulo)}</small>` : ''}</span><span class="chev round">${IC.chev}</span></button>`; }).join('')
     + (all.length > n ? `<button class="more" data-act="toggleOpen" data-id="${col}">${open ? 'Mostrar menos' : 'Mostrar mais'} ${IC.down}</button>` : '')
     + (all.length ? '' : '<div class="muted">Nenhuma programação cadastrada.</div>')
-    + (can(col) ? `<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm sec2" data-act="new_${col}">+ Adicionar</button>${col === 'vmc' ? '<button class="btn sm" data-act="importar">⤓ Importar apostila</button>' : '<button class="btn sm" data-act="importarFds">⤓ Importar PDF de discursos</button>'}</div>` : '');
+    + (can(col) ? `<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm sec2" data-act="new_${col}">+ Adicionar</button>${col === 'vmc' ? '<button class="btn sm" data-act="importar">⤓ Importar apostila</button>' : '<button class="btn sm" data-act="importarFds">⤓ Importar PDF de discursos</button>'}${isSup(meP()) ? '' : `<button class="btn sm" data-act="autoTudo" data-id="${col}">⚡ ${col === 'vmc' ? 'Preencher designações' : 'Designações mecânicas'}</button>`}</div>${isSup(meP()) ? '' : `<p class="small muted" style="margin:6px 2px 0">⚡ preenche só os campos vazios das próximas reuniões${col === 'vmc' ? ' (partes e designações mecânicas)' : ''}, seguindo as regras e o rodízio.</p>`}` : '');
 }
 VIEWS.programas = () => {
   const carr = D.carrinho.filter(x => x.data >= today()).length;
@@ -573,8 +573,10 @@ VIEWS.vmcDet = () => {
       ${line(hm(rows.revisao), 'Revisão / Prévia / Anúncios (3 min.)')}
       ${line(hm(rows.final), esc(x.canticoFim || 'Cântico'), `<small>Oração final</small> ${nameTag(x.oracaoFim)}`)}
     </div>
-    ${can('vmc') && !isSup(meP()) ? `<button class="btn block" style="margin-top:12px" data-act="autoVmc" data-id="${esc(x.id)}">⚡ Preencher designações automaticamente</button><p class="small muted" style="margin-top:4px">Preenche só os campos vazios, seguindo as regras de cada parte e revezando quem fez há mais tempo. Depois dá para trocar qualquer nome no ✎.</p>` : ''}
-    <button class="btn sm sec2" style="margin-top:12px" data-act="copyVmc" data-id="${esc(x.id)}">${IC.copy} Copiar programação</button>`;
+    ${(() => { const mec = D.designacoes.find(d => d.data === x.data), L = mecLinhas(mec), lp = limpezaDe(x.data);
+      return `<div class="sbar" style="--c:#0d0d0d;margin-top:14px">DESIGNAÇÕES MECÂNICAS</div><div class="kvs">${L.length ? L.map(([k, v]) => `<div class="kv"><b>${k}</b><span>${nomesDe(v).map(nameTag).join(', ')}</span></div>`).join('') : '<span class="muted">Nenhum</span>'}</div>
+      <div class="sbar" style="--c:#2b6f76">LIMPEZA E CUIDADOS COM O JARDIM</div><div class="kvs">${lp ? `<div class="kv"><b>Grupo da semana</b><span>${esc(lp)}</span></div>` : '<span class="muted">Nenhum</span>'}</div>`; })()}
+    <button class="btn block" style="margin-top:14px" data-act="imgVmc" data-id="${esc(x.id)}">🖼️ Baixar imagem da programação</button>`;
 };
 
 // ---------- Fim de semana (detalhe) ----------
@@ -589,9 +591,9 @@ VIEWS.fdsDet = () => {
     <div class="sbar" style="--c:#4f68b5">TAREFAS DE FIM DE SEMANA</div>
     <div class="kvs">${kv('Presidente', nameTag(x.presidente))}${kv('Leitor de A Sentinela', nameTag(x.leitor))}</div>
     <div class="sbar" style="--c:#0d0d0d">DESIGNAÇÕES MECÂNICAS</div>
-    <div class="kvs">${mec ? kv('Indicadores', nameTag(mec.indicadores)) + kv('Áudio e vídeo', nameTag(mec.som)) + kv('Microfones volantes', nameTag(mec.microfones)) + kv('Palco', nameTag(mec.palco)) : '<span class="muted">Nenhum</span>'}</div>
+    <div class="kvs">${mecLinhas(mec).length ? mecLinhas(mec).map(([k, v]) => kv(k, nomesDe(v).map(nameTag).join(', '))).join('') : '<span class="muted">Nenhum</span>'}</div>
     <div class="sbar" style="--c:#2b6f76">LIMPEZA E CUIDADOS COM O JARDIM</div>
-    <div class="kvs">${mec && mec.limpeza ? kv('Responsável', esc(mec.limpeza)) : '<span class="muted">Nenhum</span>'}</div>`;
+    <div class="kvs">${limpezaDe(x.data) ? kv('Grupo da semana', esc(limpezaDe(x.data))) : '<span class="muted">Nenhum</span>'}</div>`;
 };
 
 // ---------- campo / carrinho / personalizadas ----------
@@ -666,15 +668,59 @@ VIEWS.mais = () => {
       (isSupremo(meP()) ? linkRow('cargos', '🛡️', 'Cargos e funções', 'Criar cargos e escolher o que cada um pode fazer') : '');
       return items ? block('Responsabilidades', items) : ''; })();
 };
+const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// linhas das designações mecânicas (formato novo e antigo)
+function mecLinhas(x) {
+  if (!x) return [];
+  const L = [['Áudio e vídeo · Mesa 01', x.mesa1], ['Áudio e vídeo · Mesa 02', x.mesa2], ['Indicador', x.indicador], ['Segurança', x.seguranca], ['Microfones volantes', x.volantes],
+    ['Indicadores', x.indicadores], ['Áudio e vídeo', x.som], ['Microfones', x.microfones], ['Palco', x.palco]];
+  return L.filter(([, v]) => v);
+}
+// limpeza: um grupo por semana (quinta a quarta), em rodízio
+const LIMP_BASE = { data: '2026-12-03', grupo: 'Grupo 03' };
+function limpezaDe(data) {
+  const ov = D.designacoes.find(d => d.data === data && d.limpeza); if (ov) return ov.limpeza;
+  const gs = todosGrupos().filter(g => /^grupo/i.test(g)); if (!gs.length || !data) return '';
+  const b = cfg().limpezaBase || LIMP_BASE, i0 = Math.max(0, gs.indexOf(b.grupo)), w = Math.floor(daysBetween(b.data, data) / 7);
+  return gs[((i0 + w) % gs.length + gs.length) % gs.length];
+}
+const semanaLimpeza = data => { const b = (cfg().limpezaBase || LIMP_BASE).data, w = Math.floor(daysBetween(b, data) / 7), ini = addDays(b, w * 7); return [ini, addDays(ini, 6)]; };
+const MESA_APTOS = ['Rafael Menezes', 'Jonatã Lima', 'Rian Ferreira', 'Walex Fernando Pinheiro', 'Guilherme Lira'];
+const nomesDe = v => String(v || '').split(/\s*[,/;&]\s*|\s+e\s+/).map(x => x.trim()).filter(Boolean);
+function ocupadosEm(data) {
+  const v = D.vmc.find(x => x.data === data), f = D.fds.find(x => x.data === data);
+  return new Set([...(v ? [v.presidente, v.oracaoIni, v.oracaoFim, ...(v.partes || []).flatMap(p => [p.n, p.n2])] : []), ...(f ? [f.presidente, f.leitor, f.orador] : [])].filter(Boolean).flatMap(nomesDe));
+}
+async function autoMec(data) {
+  const ex = D.designacoes.find(d => d.data === data), o = { ...(ex || {}), data };
+  const usados = ocupadosEm(data); [o.mesa1, o.mesa2, o.indicador, o.seguranca, ...nomesDe(o.volantes)].filter(Boolean).forEach(n => usados.add(n));
+  const aptos = cfg().mesaAptos || MESA_APTOS, marcar = [];
+  const pega = (cat, f) => { const p = escolher(cat, usados, f); if (p) { usados.add(p.nome); marcar.push([p, cat]); } return p ? p.nome : ''; };
+  const mesa = p => aptos.some(a => norm(a) === norm(p.nome)), irmaoBat = p => homem(p) && batizado(p);
+  if (!o.mesa1) o.mesa1 = pega('mesa', mesa);
+  if (!o.mesa2) o.mesa2 = pega('mesa', mesa);
+  if (!o.indicador) o.indicador = pega('indicador', irmaoBat);
+  if (!o.seguranca) o.seguranca = pega('seguranca', irmaoBat);
+  const vol = nomesDe(o.volantes); while (vol.length < 2) { const n = pega('volante', irmaoBat); if (!n) break; vol.push(n); } o.volantes = vol.join(', ');
+  if (!marcar.length) return 0;
+  delete o.id; await store.put('designacoes', ex && ex.id, o);
+  for (const [p, cat] of marcar) { const h = D.histDesig.find(y => y.id === p.id) || {}; const n = { ...h, [cat]: data, ultima: data, total: (h.total || 0) + 1, nome: p.nome }; delete n.id; await store.put('histDesig', p.id, n); }
+  return marcar.length;
+}
+async function autoTudo(col) {
+  if (D.publicadores.filter(podeParte).length < 6) return toast('Marque "Irmão ou irmã" no cadastro dos publicadores antes');
+  busyToast('Preenchendo designações…'); let n = 0;
+  const datas = D[col].filter(x => x.data >= today()).sort((a, b) => a.data.localeCompare(b.data));
+  for (const x of datas) { if (col === 'vmc') n += await autoVmc(x.id, true) || 0; n += await autoMec(x.data); }
+  toast(n ? `${n} designações preenchidas em ${datas.length} reuniões` : 'Tudo já estava preenchido');
+}
+const busyToast = t => toast(t);
 VIEWS.designacoes = () => {
   const items = D.designacoes.filter(x => (x.data || '') >= today()).sort((a, b) => a.data.localeCompare(b.data));
   return (items.length ? items.map(x => `<div class="card"><div class="row">${dateBox(x.data)}<div class="sp"><h3>${fmtLong(x.data)}</h3></div>${adminBtns('designacoes', x.id)}</div>
     <div class="list" style="margin-top:8px">
-      <div class="it"><div class="k">Indicadores</div><div class="v">${nameTag(x.indicadores)}</div></div>
-      <div class="it"><div class="k">Áudio e vídeo</div><div class="v">${nameTag(x.som)}</div></div>
-      <div class="it"><div class="k">Microfones</div><div class="v">${nameTag(x.microfones)}</div></div>
-      <div class="it"><div class="k">Palco</div><div class="v">${nameTag(x.palco)}</div></div>
-      <div class="it"><div class="k">Limpeza</div><div class="v">${esc(x.limpeza || '—')}</div></div></div></div>`).join('') : '<div class="empty">Nenhuma designação cadastrada.</div>') + fab('new_designacoes');
+      ${mecLinhas(x).map(([k, v]) => `<div class="it"><div class="k">${k}</div><div class="v">${nomesDe(v).map(nameTag).join(', ')}</div></div>`).join('')}
+      <div class="it"><div class="k">Limpeza</div><div class="v">${esc(limpezaDe(x.data) || '—')}</div></div></div></div>`).join('') : '<div class="empty">Nenhuma designação cadastrada.</div>') + fab('new_designacoes');
 };
 VIEWS.publicadores = () => {
   if (!ver('publicadores.ver')) return '<div class="empty">Apenas anciãos e administradores.</div>';
@@ -710,7 +756,8 @@ function catParte(p) {
   return /estudo b[ií]blico/.test(t) ? 'ebc' : 'vida';
 }
 const REGRA = { presidente: p => homem(p) && nomeado(p), oracao: p => homem(p) && batizado(p), tesouros: p => homem(p) && nomeado(p), joias: p => homem(p) && nomeado(p),
-  leitura: p => homem(p), ministerio: p => true, minConsid: p => homem(p) && nomeado(p), minDiscurso: p => homem(p) && batizado(p), vida: p => homem(p) && nomeado(p), ebc: p => homem(p) && nomeado(p), ebcLeitor: p => homem(p) && batizado(p) };
+  leitura: p => homem(p), ministerio: p => true, minConsid: p => homem(p) && nomeado(p), minDiscurso: p => homem(p) && batizado(p), vida: p => homem(p) && nomeado(p), ebc: p => homem(p) && nomeado(p), ebcLeitor: p => homem(p) && batizado(p),
+  mesa: p => homem(p), indicador: p => homem(p) && batizado(p), seguranca: p => homem(p) && batizado(p), volante: p => homem(p) && batizado(p) };
 function escolher(cat, usados, filtro = () => true) {
   const h = id => (D.histDesig.find(x => x.id === id) || {}), ult = id => { const x = h(id); return (x[cat] || '') + '|' + (x.ultima || ''); };
   const c = D.publicadores.filter(p => podeParte(p) && REGRA[cat](p) && filtro(p) && !usados.has(p.nome));
@@ -719,7 +766,7 @@ function escolher(cat, usados, filtro = () => true) {
   const menor = ult(c[0].id), empate = c.filter(p => ult(p.id) === menor);
   return empate[Math.floor(Math.random() * empate.length)];
 }
-async function autoVmc(id) {
+async function autoVmc(id, quieto) {
   const x = D.vmc.find(v => v.id === id); if (!x) return;
   const semSexo = D.publicadores.filter(p => p.designar !== 'Não' && !p.sexo && !p.supremo).length;
   if (D.publicadores.filter(podeParte).length < 6) return toast('Marque "Irmão ou irmã" no cadastro dos publicadores antes');
@@ -737,7 +784,53 @@ async function autoVmc(id) {
   if (!o.oracaoFim) o.oracaoFim = pega('oracao');
   await store.put('vmc', id, o);
   for (const [p, cat] of marcar) { const h = D.histDesig.find(y => y.id === p.id) || {}; const n = { ...h, [cat]: x.data, ultima: x.data, total: (h.total || 0) + 1, nome: p.nome }; delete n.id; await store.put('histDesig', p.id, n); }
-  toast(`${marcar.length} designações preenchidas${semSexo ? ` · ${semSexo} sem "irmão/irmã" ficaram de fora` : ''}`);
+  if (!quieto) toast(`${marcar.length} designações preenchidas${semSexo ? ` · ${semSexo} sem "irmão/irmã" ficaram de fora` : ''}`);
+  return marcar.length;
+}
+// ---------- imagem da programação (meio de semana) ----------
+async function imagemVmc(id) {
+  const x = D.vmc.find(v => v.id === id); if (!x) return;
+  const { rows, out, ps } = vmcHorarios(x), hm2 = m => { const h = Math.floor(m / 60), mm = m % 60; return `${h > 12 ? h - 12 : h}:${String(mm).padStart(2, '0')}`; };
+  const W = 1080, P = 38, RH = 46, cv = document.createElement('canvas'), c = cv.getContext('2d');
+  const SEC = { tesouros: ['TESOUROS DA PALAVRA DE DEUS', '#3d7f86', '#d3e7e8', '#7cb2b7', '◆'], ministerio: ['FAÇA SEU MELHOR NO MINISTÉRIO', '#c08a12', '#f7efde', '#e3bf6a', '✿'], vida: ['NOSSA VIDA CRISTÃ', '#c0392b', '#f4dcdc', '#e08a8a', '♣'] };
+  const linhas = [['bar'], ['row', hm2(rows.ini), x.canticoIni || 'Cântico', 'Oração inicial', x.oracaoIni, '#dbe6f4', '#a9c3e6'], ['row', hm2(rows.coment), 'Comentários iniciais', 'Presidente', x.presidente, '#dbe6f4', '#a9c3e6']];
+  let n = 0;
+  for (const k of ['tesouros', 'ministerio', 'vida']) { const S2 = SEC[k], list = ps.filter(p => p.s === k); if (!list.length) continue;
+    linhas.push(['sec', S2, k === 'vida' ? x.canticoMeio : '']);
+    for (const p of list) { n++; const ebc = /estudo b[ií]blico/i.test(p.t), nl = /necessidades locais/i.test(p.t) && k === 'vida';
+      const t = `${nl ? '' : n + '. '}${p.t}${/joias/i.test(p.t) && x.leitura ? ' ' + x.leitura : ''}${p.m ? ` (${p.m} min.)` : ''}`;
+      linhas.push(['row', hm2(out[p.i]), t, ebc ? 'Dirigente' : '', ebc ? [p.n, 'Leitor', p.n2] : (p.n ? p.n + (p.n2 ? ' & ' + p.n2 : '') : ''), S2[2], S2[3]]); } }
+  linhas.push(['gap'], ['row', hm2(rows.revisao), 'Revisão / Prévia / Anúncios (3 min)', '', '', '#dbe6f4', '#a9c3e6'], ['row', hm2(rows.final), x.canticoFim || 'Cântico', 'Oração final', x.oracaoFim, '#dbe6f4', '#a9c3e6']);
+  const H = 150 + linhas.reduce((a, l) => a + (l[0] === 'sec' ? 58 : l[0] === 'bar' ? 56 : l[0] === 'gap' ? 10 : RH), 0) + 30;
+  cv.width = W; cv.height = H; c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  const F = (w, sz) => `${w} ${sz}px "Segoe UI", Calibri, Roboto, Arial, sans-serif`;
+  c.fillStyle = '#111'; c.font = F(700, 30); c.textBaseline = 'middle'; c.fillText('Programação da reunião de meio de semana', P, 70);
+  c.textAlign = 'right'; c.fillText((cfg().nome || '').replace(/^congrega[çc][ãa]o\s+/i, ''), W - P, 70); c.textAlign = 'left';
+  let y = 110;
+  const fit = (t, maxw) => { while (c.measureText(t).width > maxw && t.length > 4) t = t.slice(0, -2) + '…'; return t; };
+  for (const l of linhas) {
+    if (l[0] === 'bar') { c.fillStyle = '#2f6db5'; c.fillRect(P, y, W - 2 * P, 50); c.fillStyle = '#fff'; c.font = F(600, 27); c.fillText(`${fmt(x.data)}${x.leitura ? ' | ' + x.leitura : ''}`, P + 14, y + 26); y += 56; continue; }
+    if (l[0] === 'gap') { y += 10; continue; }
+    if (l[0] === 'sec') { const [t, cor, bg, , ic] = l[1]; c.fillStyle = bg; c.fillRect(P, y, W - 2 * P, 52); c.fillStyle = cor; c.fillRect(P, y, 52, 52);
+      c.fillStyle = '#fff'; c.font = F(700, 26); c.textAlign = 'center'; c.fillText(ic, P + 26, y + 27); c.textAlign = 'left';
+      c.fillStyle = cor; c.font = F(700, 25); c.fillText(t, P + 66, y + 27);
+      if (l[2]) { c.fillStyle = '#111'; c.font = F(500, 22); c.textAlign = 'right'; c.fillText(fit(l[2], 430), W - P - 12, y + 27); c.textAlign = 'left'; }
+      y += 58; continue; }
+    const [, hora, txt, rot, nome, bg, tbg] = l;
+    c.fillStyle = bg; c.fillRect(P, y, W - 2 * P, RH - 4); c.fillStyle = tbg; c.fillRect(P, y, 52, RH - 4);
+    c.fillStyle = '#1a2b4a'; c.font = F(700, 21); c.textAlign = 'center'; c.fillText(hora, P + 26, y + RH / 2 - 2); c.textAlign = 'left';
+    const seg = Array.isArray(nome) ? [[nome[2] || '', 400], ['Leitor', 700], [nome[0] || '', 400], ['Dirigente', 700]] : [[nome || '', 400], [rot || '', 700]];
+    let larg = 0; for (const [t, w] of seg) if (t) { c.font = F(w, w === 700 ? 17 : 22); larg += c.measureText(t).width + (w === 700 ? 8 : 14); }
+    let fs = 22, maxw = W - 2 * P - 66 - larg - 24; c.font = F(400, fs); while (c.measureText(txt).width > maxw && fs > 16) { fs--; c.font = F(400, fs); }
+    c.fillStyle = '#111'; c.fillText(fit(txt, maxw), P + 66, y + RH / 2 - 2);
+    c.textAlign = 'right'; let xr = W - P - 12;
+    for (const [t, w] of seg) { if (!t) continue; c.font = F(w, w === 700 ? 17 : 22); c.fillStyle = '#111'; c.fillText(t, xr, y + RH / 2 - 2); xr -= c.measureText(t).width + (w === 700 ? 8 : 14); }
+    c.textAlign = 'left'; y += RH;
+  }
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png')), nomeArq = `Vida-e-Ministerio_${x.data}.png`;
+  try { const f = new File([blob], nomeArq, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Programação' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = nomeArq; document.body.appendChild(a); a.click(); a.remove();
+  const v = document.createElement('div'); v.className = 'foto-full'; v.innerHTML = `<div style="text-align:center;width:100%"><img src="${url}" alt="Programação" style="max-height:80vh"><p style="color:#fff;font-weight:700">Se não baixou sozinho, toque e segure na imagem para salvar. Toque fora para fechar.</p></div>`; v.onclick = e => { if (e.target === v) v.remove(); }; document.body.appendChild(v);
 }
 function relPor(pid) {
   if (!isSupremo(meP())) return toast('Só o admin supremo');
@@ -1074,7 +1167,7 @@ VIEWS.config = () => {
 const FORMS = {
   vmc: { title: 'Vida e Ministério', fields: [['data', 'Data', 'date'], ['hora', 'Horário (vazio = padrão)', 'time'], ['leitura', 'Leitura semanal (ex.: LAMENTAÇÕES 1-2)', 'text'], ['canticoIni', 'Cântico inicial', 'text'], ['presidente', 'Presidente', 'pub'], ['oracaoIni', 'Oração inicial', 'pub'], ['partes', 'Partes', 'parts'], ['canticoMeio', 'Cântico do meio', 'text'], ['canticoFim', 'Cântico final', 'text'], ['oracaoFim', 'Oração final', 'pub']] },
   fds: { title: 'Fim de semana', fields: [['data', 'Data', 'date'], ['hora', 'Horário (vazio = padrão)', 'time'], ['tema', 'Título do discurso', 'text'], ['numero', 'Número do esboço', 'text'], ['orador', 'Orador', 'text'], ['congregacao', 'Congregação do orador', 'text'], ['presidente', 'Presidente', 'pub'], ['leitor', 'Leitor de A Sentinela', 'pub']] },
-  designacoes: { title: 'Designações mecânicas', fields: [['data', 'Data', 'date'], ['indicadores', 'Indicadores', 'pub'], ['som', 'Áudio e vídeo', 'pub'], ['microfones', 'Microfones volantes', 'pub'], ['palco', 'Palco', 'pub'], ['limpeza', 'Limpeza e jardim (grupo)', 'text']] },
+  designacoes: { title: 'Designações mecânicas', fields: [['data', 'Data', 'date'], ['mesa1', 'Áudio e vídeo · Mesa 01', 'pub'], ['mesa2', 'Áudio e vídeo · Mesa 02', 'pub'], ['indicador', 'Indicador', 'pub'], ['seguranca', 'Segurança', 'pub'], ['volantes', 'Microfones volantes (separe com vírgula)', 'pub'], ['limpeza', 'Limpeza e jardim (vazio = automático pelo rodízio)', 'text']] },
   saidas: { title: 'Saída de campo', fields: [['dia', 'Dia da semana', 'select', ORD.map(d => d[0].toUpperCase() + d.slice(1))], ['hora', 'Horário', 'time'], ['local', 'Local', 'text'], ['dirigente', 'Dirigente', 'pub'], ['grupo', 'Grupo', 'grupo'], ['obs', 'Observação', 'text']] },
   saidasAlt: { title: 'Mudança na saída (só um dia)', fields: [['data', 'Data', 'date'], ['saida', 'Qual saída', 'select', () => [['', 'Nova saída extra neste dia'], ...[...D.saidas].sort((a, b) => ordDia(a.dia) - ordDia(b.dia)).map(x => [x.id, `${x.dia} ${x.hora} · ${x.local}`])]], ['tipo', 'O que muda', 'select', ['Alterada', 'Cancelada']], ['hora', 'Novo horário (vazio = mantém)', 'time'], ['local', 'Novo local (vazio = mantém)', 'text'], ['dirigente', 'Dirigente (vazio = mantém)', 'pub'], ['obs', 'Observação', 'text']] },
   carrinho: { title: 'Horário do carrinho', fields: [['data', 'Data', 'date'], ['hora', 'Horário (ex.: 07:00 – 09:00)', 'text'], ['local', 'Local', 'text'], ['vagas', 'Vagas', 'number'], ['inscritos', 'Inscritos (separados por vírgula)', 'csv']] },
@@ -1602,7 +1695,7 @@ const ACTIONS = {
         if (lp) for (const n of notasDe(id)) await store.del('terrNotas', n.id);
         toast('Território concluído!'); }, 'Terminei');
   },
-  autoVmc: id => autoVmc(id), cargoEdit: id => cargoEdit(id), grupoEdit: id => grupoEdit(id), relPor: id => relPor(id), terrMapa: id => terrMapa(id), terrNotas: id => terrNotas(id), ovGps: () => ovGps(),
+  autoVmc: id => autoVmc(id), autoTudo: c => autoTudo(c), imgVmc: id => imagemVmc(id), cargoEdit: id => cargoEdit(id), grupoEdit: id => grupoEdit(id), relPor: id => relPor(id), terrMapa: id => terrMapa(id), terrNotas: id => terrNotas(id), ovGps: () => ovGps(),
   zoom: id => { const t = D.territorios.find(x => x.id === id); const m = $('#modal'); m.innerHTML = `<div class="sheet"><h2>Território ${esc(t.numero)}</h2><img src="${esc(t.imagem)}" style="width:100%"><button class="btn block" style="margin-top:10px" id="zz">Fechar</button></div>`; m.classList.remove('hidden'); $('#zz').onclick = closeModal; m.onclick = e => { if (e.target === m) closeModal(); }; },
   trocar: () => { S.me = null; LS.set('cg_me', null); render(); },
   sair: () => { S.me = null; LS.set('cg_me', null); render(); },

@@ -16,7 +16,7 @@ const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sáb
 const diaSemana = d => DIAS[new Date(d + 'T12:00:00Z').getUTCDay()];
 const fmt = d => d.split('-').reverse().slice(0, 2).join('/');
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const nomes = v => String(v || '').split(/[,/;]| e /).map(x => x.trim()).filter(Boolean);
+const nomes = v => String(v || '').split(/[,/;&]| e /).map(x => x.trim()).filter(Boolean);
 const lista = async c => (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));
 
 const [pubs, tokens, vmc, fds, desig, carr, saidas, saidasAlt] = await Promise.all(['publicadores', 'pushTokens', 'vmc', 'fds', 'designacoes', 'carrinho', 'saidas', 'saidasAlt'].map(lista));
@@ -42,7 +42,7 @@ else {
   }
   for (const r of desig) if (r.data === amanha) {
     const q = 'Amanhã na reunião';
-    for (const [k, nome] of [['indicadores', 'indicador'], ['som', 'áudio e vídeo'], ['microfones', 'microfone volante'], ['palco', 'palco']]) for (const n of nomes(r[k])) add(n, `${q}: ${nome}.`);
+    for (const [k, nome] of [['mesa1', 'áudio e vídeo (mesa 01)'], ['mesa2', 'áudio e vídeo (mesa 02)'], ['indicador', 'indicador'], ['seguranca', 'segurança'], ['volantes', 'microfone volante'], ['indicadores', 'indicador'], ['som', 'áudio e vídeo'], ['microfones', 'microfone volante'], ['palco', 'palco']]) for (const n of nomes(r[k])) add(n, `${q}: ${nome}.`);
   }
   for (const r of carr) if (r.data === amanha) for (const n of r.inscritos || []) add(n, `Amanhã: testemunho público ${r.hora || ''} em ${r.local || ''}.`.replace(/\s+/g, ' '));
   const alt = saidasAlt.filter(a => a.data === amanha);
