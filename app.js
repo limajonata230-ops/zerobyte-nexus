@@ -1423,7 +1423,7 @@ function parseApostila(text, ref = today()) {
     if (!w) continue;
     const s2 = secOf(L); if (s2) { sec = s2; continue; }
     (L.match(/c[âa]ntico\s+(\d{1,3})/gi) || []).forEach(c => { const n = c.match(/\d+/)[0];
-      if (/coment[áa]rios iniciais/i.test(L)) w.cIni = w.cIni || n; else if (/coment[áa]rios finais/i.test(L)) w.cFim = n; else w.cMeio = w.cMeio || n; w.canticos.push(n); });
+      if (/coment[áa]rios iniciais/i.test(L)) w.cIni = w.cIni || n; else if (/coment[áa]rios finais/i.test(L) || (w.cMeio && sec === 'vida' && w.partes.some(p => /estudo b[ií]blico/i.test(p.t)))) w.cFim = n; else w.cMeio = w.cMeio || n; w.canticos.push(n); });
     const pm = sec && L.match(/^(\d{1,2})\.\s*(.+)$/);
     if (pm && Number(pm[1]) === next) {
       let t = pm[2]; for (let k = 1; k <= 2 && !/\(\d{1,2}\s*min/i.test(t) && lines[i + k] && !/^\d{1,2}\.\s/.test(lines[i + k]); k++) t += ' ' + lines[i + k];
