@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.4';
+const VERSAO = '1.19.5';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -1031,7 +1031,7 @@ const notasDe = id => D.terrNotas.filter(n => n.terr === id).sort((a, b) => (b.c
 const kmEntre = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b[0] - a[0]), dLo = r(b[1] - a[1]); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const noPoly = (p, poly) => { let d = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [yi, xi] = poly[i], [yj, xj] = poly[j]; if ((yi > p[0]) !== (yj > p[0]) && p[1] < (xj - xi) * (p[0] - yi) / (yj - yi) + xi) d = !d; } return d; };
 function feitoSVG(t, live) {
-  const st = (t.feito || []).map(f => `<polyline points="${f.p.map(q => q.join(',')).join(' ')}"/>`).join('');
+  const st = (t.feito || []).map(f => `<polyline points="${ptsTxt(f)}"/>`).join('');
   return `<svg class="feito" viewBox="0 0 1 1" preserveAspectRatio="none">${st}${live ? '<polyline id="mz_live" points=""/>' : ''}</svg>`;
 }
 function terrTools(t) {
@@ -1057,6 +1057,10 @@ function abrirSheet(html, onClose) {
   m.querySelectorAll('[data-x]').forEach(b => b.onclick = fechar);
   return m;
 }
+// traços do mapa: o banco não aceita lista dentro de lista, então os pontos são guardados como texto "x,y x,y"
+const ptsDe = f => Array.isArray(f.p) ? f.p : String(f.p || '').trim().split(/\s+/).filter(Boolean).map(v => v.split(',').map(Number));
+const ptsTxt = f => ptsDe(f).map(q => q.join(',')).join(' ');
+const feitoDB = feito => feito.map(f => ({ ...f, p: ptsTxt(f) }));
 function terrMapa(id) {
   const t0 = D.territorios.find(x => x.id === id); if (!t0) return;
   const g = geoOf(t0), pode = can('terr.mover') && !isSup(meP());
@@ -1067,10 +1071,10 @@ function terrMapa(id) {
     <div class="terr-tools">
       ${pode ? `<button class="btn sm" id="mz_draw">✏️ Marcar o que foi feito</button><button class="btn sm" id="mz_undo">↶ Desfazer</button><button class="btn sm" id="mz_clear">🗑️ Limpar</button>` : ''}
       ${g ? `<button class="btn sm" id="mz_me">📍 Onde estou</button><a class="btn sm" href="${rotaURL(g.c)}" target="_blank" rel="noopener">🧭 Como chegar</a>` : ''}
-    </div>`, async () => { if (mudou) await store.put('territorios', id, { ...D.territorios.find(x => x.id === id), feito }); });
+    </div>`, async () => { if (mudou) await salvar(); });
   const box = $('#mz_box'), svg = box.querySelector('svg');
-  const redraw = () => { svg.innerHTML = feito.map(f => `<polyline points="${f.p.map(q => q.join(',')).join(' ')}"/>`).join('') + '<polyline id="mz_live" points=""/>'; };
-  const salvar = async () => { mudou = false; await store.put('territorios', id, { ...D.territorios.find(x => x.id === id), feito }); };
+  const redraw = () => { svg.innerHTML = feito.map(f => `<polyline points="${ptsTxt(f)}"/>`).join('') + '<polyline id="mz_live" points=""/>'; };
+  const salvar = async () => { mudou = false; try { await store.put('territorios', id, { ...D.territorios.find(x => x.id === id), feito: feitoDB(feito) }); } catch (e) { mudou = true; toast('Não consegui salvar a marcação. Verifique a internet.'); } };
   const uv = e => { const r = box.getBoundingClientRect(); return [Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 1e4) / 1e4, Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 1e4) / 1e4]; };
   if (pode) {
     const bd = $('#mz_draw');
