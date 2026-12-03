@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.15.0';
+const VERSAO = '1.16.0';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -499,11 +499,12 @@ VIEWS.inicio = () => {
     : isPioneer(me) ? `<section class="card blk tall"><div class="row"><h3 class="blk-t sp">Relatório</h3><button class="plus" data-go="atividade" aria-label="Adicionar atividade">+</button></div>
       <div class="mini-t">${esc(mesNome(mA))}</div>
       <div class="kpis"><div><small>Horas</small><b>${fmtH(somaHoras(at))}</b></div><div><small>Cr</small><b>${somaCred(at) || '—'}</b></div><div><small>EBs</small><b>${ebDe(mA)}</b></div></div>
-      <div class="mini-t" style="margin-top:12px">${esc(mesNome(mP))} ${rel ? '<span class="ok-dot">✓</span>' : '<span class="warn-dot">!</span>'}</div>
-      ${c.relatoriosAtivos === false ? '<div class="small muted">Os anciãos locais não ativaram o envio de relatórios.</div>' : rel ? '<div class="small muted">Relatório enviado.</div>' : '<button class="btn sm" data-go="relatorio">Enviar relatório</button>'}
+      ${(() => { const falta = mesesAbertos().filter(m => !D.relatorios.some(x => x.id === `${m}_${S.me}`)), mm = falta[0] || mP, ok = !falta.length;
+        return `<div class="mini-t" style="margin-top:12px">${esc(mesNome(mm))} ${ok ? '<span class="ok-dot">✓</span>' : '<span class="warn-dot">!</span>'}</div>
+      ${c.relatoriosAtivos === false ? '<div class="small muted">Os anciãos locais não ativaram o envio de relatórios.</div>' : ok ? '<div class="small muted">Relatório enviado.</div>' : '<button class="btn sm" data-go="relatorio">Enviar relatório</button>'}`; })()}
     </section>` : `<section class="card blk tall"><h3 class="blk-t">Relatório</h3>
       ${c.relatoriosAtivos === false ? '<div class="small muted">Os anciãos locais não ativaram o envio de relatórios.</div>' : [mP, mA].map(m => { const r = D.relatorios.find(x => x.id === `${m}_${S.me}`);
-        return `<div class="mini-t" style="margin-top:6px">${esc(mesNome(m))} ${r ? '<span class="ok-dot">✓</span>' : ''}</div>${r ? '<div class="small muted">Fui ao campo · enviado</div>' : `<button class="btn sm" data-act="fuiCampo" data-id="${m}">Fui ao campo</button>`}`; }).join('')}
+        return `<div class="mini-t" style="margin-top:6px">${esc(mesNome(m))} ${r ? '<span class="ok-dot">✓</span>' : ''}</div>${r ? '<div class="small muted">Fui ao campo · enviado</div>' : relAberto(m) ? `<button class="btn sm" data-act="fuiCampo" data-id="${m}">Fui ao campo</button>` : `<div class="small muted">Abre dia ${abreEm(m)}</div>`}`; }).join('')}
     </section>`}
     <section class="card blk tall soft"><h3 class="blk-t">Próximas</h3>
       ${prox.length ? prox.map(([d, t, v, id]) => `<button class="mini-row" data-go="${v}" ${id ? `data-p="${esc(id)}"` : ''} data-from="inicio"><b>${fmtShort(d)}</b><span>${esc(t)}</span></button>`).join('') : '<div class="muted">Nenhuma</div>'}
@@ -798,9 +799,9 @@ VIEWS.eu = () => {
 VIEWS.atividade = () => {
   if (!isPioneer(meP())) {
     if (cfg().relatoriosAtivos === false) return '<div class="empty">Os anciãos locais não ativaram o envio de relatórios.</div>';
-    return `<p class="small muted" style="margin:0 2px 12px">Marque os estudos bíblicos e toque em "Fui ao campo". O relatório é enviado na hora para os anciãos.</p>` + [mesAnterior(), mesAtual()].map(m => { const r = D.relatorios.find(x => x.id === `${m}_${S.me}`);
+    return `<p class="small muted" style="margin:0 2px 12px">Marque os estudos bíblicos e toque em "Fui ao campo". O relatório do mês pode ser enviado a partir do último dia do mês e durante todo o mês seguinte.</p>` + [mesAnterior(), mesAtual()].map(m => { const r = D.relatorios.find(x => x.id === `${m}_${S.me}`);
       return `<div class="card fui"><div class="mini-t" style="font-size:20px">${esc(mesLabel(m))}</div>${ebStepper(m)}
-        ${r ? `<div class="fui-ok">✓ Fui ao campo</div><div class="small muted">Enviado em ${fmt(r.enviadoEm)} · ${r.estudos || 0} estudo(s)</div><button class="btn sm sec2" style="margin-top:10px" data-act="desfazCampo" data-id="${m}">Desfazer</button>`
+        ${!r && !relAberto(m) ? `<div class="small muted" style="margin-top:8px">O envio deste mês abre no dia ${abreEm(m)}.</div>` : r ? `<div class="fui-ok">✓ Fui ao campo</div><div class="small muted">Enviado em ${fmt(r.enviadoEm)} · ${r.estudos || 0} estudo(s)</div>${relAberto(m) ? `<button class="btn sm sec2" style="margin-top:10px" data-act="desfazCampo" data-id="${m}">Desfazer</button>` : ''}`
             : `<button class="btn block" data-act="fuiCampo" data-id="${m}">Fui ao campo</button>`}</div>`; }).join('');
   }
   const m = S.param || mesAtual(), list = minhaAtividade(m).sort((a, b) => b.data.localeCompare(a.data));
@@ -812,18 +813,20 @@ VIEWS.atividade = () => {
     ${list.length ? `<div class="card list">${list.map(a => `<div class="it">${dateBox(a.data)}<div class="sp" style="align-self:center"><b>${fmtH((Number(a.horas) || 0) * 60 + (Number(a.minutos) || 0))} h</b>${a.creditos ? ` <span class="muted small">+ ${a.creditos} cr</span>` : ''}${a.obs ? `<div class="small muted">${esc(a.obs)}</div>` : ''}</div><button class="icon-btn" data-act="delAtiv" data-id="${esc(a.id)}">✕</button></div>`).join('')}</div>` : '<div class="empty">Nenhuma atividade neste mês.</div>'}`;
 };
 VIEWS.relatorio = () => {
-  const mes = mesAnterior(), me = meP(), c = cfg();
+  const abertos = mesesAbertos(), mes = abertos.includes(S.relEnv) ? S.relEnv : (abertos.find(m => !D.relatorios.some(x => x.id === `${m}_${S.me}`)) || abertos[0]), me = meP(), c = cfg();
   if (!isPioneer(me)) return VIEWS.atividade();
   if (c.relatoriosAtivos === false) return '<div class="empty">Os anciãos locais não ativaram o envio de relatórios.</div>';
   const r = D.relatorios.find(x => x.id === `${mes}_${S.me}`) || {}, R = resumoMes(mes);
-  return `<div class="card"><h3 style="text-transform:capitalize">Relatório de ${esc(mesLabel(mes))}</h3>
+  S.relEnvAtual = mes;
+  return `${abertos.length > 1 ? `<div class="chips">${abertos.map(m => `<button data-act="relEnv" data-id="${m}" class="${m === mes ? 'on' : ''}">${esc(mesLabel(m))}</button>`).join('')}</div>` : ''}<div class="card"><h3 style="text-transform:capitalize">Relatório de ${esc(mesLabel(mes))}</h3>
     <p class="small muted" style="margin-top:0">Preenchido com a sua atividade de campo. É só conferir e enviar.</p>
     <div class="grid3" style="margin:12px 0"><div class="stat"><b>${R.horas}</b><span>horas</span></div><div class="stat"><b>${R.cred}</b><span>créditos</span></div><div class="stat"><b>${R.eb}</b><span>estudos</span></div></div>
     ${R.sobra ? `<p class="small muted">${R.sobra} min a mais não entram nas horas do relatório.</p>` : ''}
     <div class="f"><label>Observações (opcional)</label><textarea id="rp_obs">${esc(r.obs || '')}</textarea></div>
     <button class="btn block" data-act="sendRel">${r.enviadoEm ? 'Enviar de novo' : 'Enviar relatório'}</button>
     ${r.enviadoEm ? `<p class="muted small" style="text-align:center">Enviado em ${fmt(r.enviadoEm)}: ${r.horas || 0} h · ${r.creditos || 0} cr · ${r.estudos || 0} estudos</p>` : ''}
-    <button class="btn sm sec2" style="margin-top:6px" data-go="atividade" data-p="${mes}">Corrigir na atividade de campo</button></div>`;
+    <button class="btn sm sec2" style="margin-top:6px" data-go="atividade" data-p="${mes}">Corrigir na atividade de campo</button></div>
+    ${!relAberto(mesAtual()) ? `<p class="small muted" style="text-align:center">O relatório de ${esc(mesLabel(mesAtual()))} abre no dia ${abreEm(mesAtual())}.</p>` : ''}`;
 };
 VIEWS.historico = () => {
   const meus = D.relatorios.filter(r => r.pub === S.me);
@@ -1121,10 +1124,15 @@ async function solicitar(tipo, dados) { if (isSup(meP())) return; await store.pu
 
 // ================= limpeza automática e arquivo em PDF =================
 const terrDue = () => { const c = cfg(); return can('terr.edit') && c.terrCorte && daysBetween(c.terrCorte, today()) >= 60; };
+// o relatório do mês abre no último dia do mês e fica aberto durante todo o mês seguinte
+const ultimoDia = m => { const [y, mm] = m.split('-').map(Number); return iso(new Date(y, mm, 0)); };
+const relAberto = m => today() >= ultimoDia(m) && today() <= ultimoDia(mesDe(addDays(ultimoDia(m), 1)));
+const mesesAbertos = () => [mesAnterior(), mesAtual()].filter(relAberto);
+const abreEm = m => ultimoDia(m).split('-').reverse().slice(0, 2).join('/');
 const relAntigos = () => D.relatorios.filter(r => r.mes && r.mes < mesAnterior());
-const relDue = () => can('relatorios') && (relAntigos().length > 0 || D.atividade.some(a => mesDe(a.data) < mesAnterior()));
+const relDue = () => { const c = cfg(); return can('relatorios') && (!c.relCorte || daysBetween(c.relCorte, today()) >= 60) && (relAntigos().length > 0 || D.atividade.some(a => mesDe(a.data) < mesAnterior())); };
 const avisosArquivo = () => (terrDue() ? `<div class="card warnc"><h3>Registro de territórios: hora de arquivar</h3><div class="small">A cada 2 meses o registro é apagado para o app não ficar pesado. Baixe o PDF antes.</div><button class="btn sm" style="margin-top:10px" data-act="arqTerr">Baixar PDF e limpar</button></div>` : '') +
-  (relDue() ? `<div class="card warnc"><h3>Relatórios antigos: hora de arquivar</h3><div class="small">Todo mês os relatórios anteriores são apagados. Baixe o PDF antes.</div><button class="btn sm" style="margin-top:10px" data-act="arqRel">Baixar PDF e limpar</button></div>` : '');
+  (relDue() ? `<div class="card warnc"><h3>Relatórios antigos: hora de arquivar</h3><div class="small">A cada 2 meses os relatórios antigos são apagados para o app não ficar pesado. Baixe o PDF antes.</div><button class="btn sm" style="margin-top:10px" data-act="arqRel">Baixar PDF e limpar</button></div>` : '');
 let ultimaLimpeza = '';
 async function limpeza() {
   const hoje = today(); if (!meP() || ultimaLimpeza === hoje + S.me) return; ultimaLimpeza = hoje + S.me;
@@ -1183,6 +1191,7 @@ async function limparRelatorios() {
   for (const r of relAntigos()) await store.del('relatorios', r.id);
   for (const a of D.atividade.filter(a => mesDe(a.data) < mesAnterior())) await store.del('atividade', a.id);
   for (const e of D.estudos.filter(e => e.mes < mesAnterior())) await store.del('estudos', e.id);
+  await store.put('config', 'app', { ...cfg(), relCorte: today() });
 }
 function fluxoArquivo(gerar, limpar, nome) {
   ask(`Arquivar ${nome}`, `<p>1. Toque em <b>Baixar PDF</b> e guarde o arquivo.</p><p>2. Depois toque em <b>Apagar registros</b>.</p><button class="btn block sec2" id="arq_pdf">Baixar PDF</button><p class="small muted" id="arq_st"></p>`,
@@ -1503,12 +1512,13 @@ const ACTIONS = {
   solFiltro: id => { S.solFiltro = id; render(); },
   cartIn: async id => { if (isSup(meP())) return; if (!participaCarrinho()) return toast('Só quem tem o cargo de testemunho público pode se inscrever'); const x = D.carrinho.find(c => c.id === id); const ins = [...(x.inscritos || [])]; if (ins.length >= Number(x.vagas || 2)) return toast('Horário completo'); ins.push(myName()); await store.put('carrinho', id, { ...x, inscritos: ins }); toast('Inscrito!'); },
   cartOut: async id => { const x = D.carrinho.find(c => c.id === id); await store.put('carrinho', id, { ...x, inscritos: (x.inscritos || []).filter(n => !isMe(n)) }); toast('Você saiu do horário'); },
+  relEnv: id => { S.relEnv = id; render(); },
   sendRel: async () => { if (isSup(meP())) return;
-    const mes = mesAnterior(), R = resumoMes(mes);
+    const mes = S.relEnvAtual || mesAnterior(); if (!relAberto(mes)) return toast('O envio deste relatório não está aberto'); const R = resumoMes(mes);
     await store.put('relatorios', `${mes}_${S.me}`, { mes, pub: S.me, nome: myName(), participou: R.horas > 0 || R.dias > 0 || R.eb > 0, estudos: R.eb, horas: R.horas, creditos: R.cred, obs: $('#rp_obs').value.trim(), enviadoEm: today() });
     toast('Relatório enviado!');
   },
-  fuiCampo: async m => { if (isSup(meP())) return; await store.put('relatorios', `${m}_${S.me}`, { mes: m, pub: S.me, nome: myName(), participou: true, estudos: ebDe(m), horas: 0, obs: '', enviadoEm: today() }); toast('Enviado: fui ao campo'); },
+  fuiCampo: async m => { if (isSup(meP())) return; if (!relAberto(m)) return toast(`O envio deste mês abre no dia ${abreEm(m)}`); await store.put('relatorios', `${m}_${S.me}`, { mes: m, pub: S.me, nome: myName(), participou: true, estudos: ebDe(m), horas: 0, obs: '', enviadoEm: today() }); toast('Enviado: fui ao campo'); },
   ebMais: m => ACTIONS._eb(m, 1), ebMenos: m => ACTIONS._eb(m, -1),
   _eb: async (m, d) => { const n = Math.max(0, ebDe(m) + d); await store.put('estudos', `${m}_${S.me}`, { mes: m, pub: S.me, estudos: n });
     const r = D.relatorios.find(x => x.id === `${m}_${S.me}`); if (r && !isPioneer(meP())) await store.put('relatorios', r.id, { ...r, estudos: n }); },
