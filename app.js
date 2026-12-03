@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.13.5';
+const VERSAO = '1.14.0';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -686,28 +686,45 @@ VIEWS.grupos = () => {
   const gs = todosGrupos(), ed = podeGrupos() && !isSup(meP());
   return `<p class="small muted">Escolha o superintendente uma vez por grupo. Vale para todos os irmãos do grupo. O grupo de cada irmão é definido no cadastro dele, em Publicadores.</p>
     ${gs.length ? `<div class="card list">${gs.map(g => { const n = D.publicadores.filter(p => p.grupo === g).length, sup = supDoGrupo(g);
-      return `<div class="it"><div class="sp"><b>${esc(g)}</b><div class="small muted">${n} publicador(es)</div><div class="small">Superintendente: <b>${sup ? esc(sup) : '— não definido'}</b></div></div>${ed ? `<button class="icon-btn" data-act="grupoEdit" data-id="${esc(g)}" title="Editar">✎</button>` : ''}</div>`; }).join('')}</div>` : '<div class="empty">Nenhum grupo ainda.</div>'}
+      return `<div class="it"><div class="sp"><b>${esc(g)}</b><div class="small muted">${n} publicador(es)</div><div class="small">Superintendente: <b>${sup ? esc(sup) : '— não definido'}</b></div>${((cfg().gruposInfo || {})[g] || {}).ajudante ? `<div class="small">Ajudante: <b>${esc(cfg().gruposInfo[g].ajudante)}</b></div>` : ''}</div>${ed ? `<button class="icon-btn" data-act="grupoEdit" data-id="${esc(g)}" title="Editar">✎</button>` : ''}</div>`; }).join('')}</div>` : '<div class="empty">Nenhum grupo ainda.</div>'}
     ${ed ? '<button class="btn block" data-act="grupoEdit" style="margin-top:12px">+ Novo grupo</button>' : ''}`;
 };
+function relPor(pid) {
+  if (!isSupremo(meP())) return toast('Só o admin supremo');
+  const p = D.publicadores.find(x => x.id === pid); if (!p) return;
+  const m = S.relMes, x = D.relatorios.find(r => r.mes === m && r.pub === pid) || {}, pio = isPioneer(p);
+  const num = (id, l, v) => `<div class="f"><label>${l}</label><input id="${id}" type="number" min="0" inputmode="numeric" value="${v || 0}"></div>`;
+  const mm = abrirSheet(`<div class="row"><h2 class="sp" style="margin:0">${esc(p.nome)}</h2><button class="btn sm ghost-ink" data-x="1">Fechar</button></div>
+    <p class="small muted">Relatório de ${esc(mesLabel(m))} · ${esc(p.tipo || 'Publicador')}</p>
+    <div class="f"><label>Participou no ministério?</label><select id="rp_part"><option value="1" ${x.participou !== false ? 'selected' : ''}>Sim</option><option value="0" ${x.participou === false ? 'selected' : ''}>Não</option></select></div>
+    ${num('rp_est', 'Estudos bíblicos', x.estudos)}${pio ? num('rp_h', 'Horas', x.horas) + num('rp_c', 'Créditos', x.creditos) : ''}
+    <div class="f"><label>Observações</label><textarea id="rp_obs" rows="2">${esc(x.obs || '')}</textarea></div>
+    <div class="row sheet-actions">${x.mes ? '<button class="btn bad" id="rp_del">Apagar</button>' : ''}<span class="sp"></span><button class="btn" id="rp_ok">Salvar</button></div>`);
+  $('#rp_ok').onclick = async () => { const n = id => Math.max(0, Number(($('#' + id) || {}).value) || 0);
+    await store.put('relatorios', `${m}_${pid}`, { mes: m, pub: pid, nome: p.nome, participou: $('#rp_part').value === '1', estudos: n('rp_est'), horas: pio ? n('rp_h') : 0, ...(pio ? { creditos: n('rp_c') } : {}), obs: $('#rp_obs').value.trim(), enviadoEm: x.enviadoEm || today(), lancadoPor: myName() });
+    closeModal(); toast('Relatório salvo'); };
+  const dl = $('#rp_del'); if (dl) dl.onclick = async e => { if (!confirmInline(e.currentTarget)) return; await store.del('relatorios', `${m}_${pid}`); closeModal(); toast('Relatório apagado'); };
+}
 function grupoEdit(g) {
   if (!podeGrupos()) return toast('Sem permissão');
   const info = { ...(cfg().gruposInfo || {}) }, novo = !g;
   const m = abrirSheet(`<div class="row"><h2 class="sp" style="margin:0">${novo ? 'Novo grupo' : esc(g)}</h2><button class="btn sm ghost-ink" data-x="1">Fechar</button></div>
     <div class="f" style="margin-top:12px"><label>Nome do grupo</label><input id="gr_nome" value="${esc(g || '')}" placeholder="Ex.: Grupo 01"></div>
     <div class="f"><label>Superintendente do grupo</label><input id="gr_sup" list="gr_pubs" value="${esc(g ? supDoGrupo(g) : '')}" placeholder="Comece a digitar o nome"><datalist id="gr_pubs">${D.publicadores.map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist></div>
+    <div class="f"><label>Ajudante (opcional)</label><input id="gr_ajd" list="gr_pubs" value="${esc(g ? (((cfg().gruposInfo || {})[g] || {}).ajudante || '') : '')}" placeholder="Comece a digitar o nome"></div>
     ${!novo ? '<p class="small muted">Se mudar o nome do grupo, o app atualiza o grupo de todos os irmãos e territórios dele.</p>' : ''}
     <div class="row sheet-actions"><span class="sp"></span><button class="btn" id="gr_ok">Salvar</button></div>`);
   $('#gr_ok').onclick = async () => {
-    const nome = $('#gr_nome').value.trim(), sup = $('#gr_sup').value.trim();
+    const nome = $('#gr_nome').value.trim(), sup = $('#gr_sup').value.trim(), ajd = $('#gr_ajd').value.trim();
     if (!nome) return toast('Dê um nome ao grupo');
-    if (sup && !D.publicadores.some(p => p.nome === sup)) return toast('Escolha um nome da lista de publicadores');
+    if ([sup, ajd].some(n => n && !D.publicadores.some(p => p.nome === n))) return toast('Escolha nomes da lista de publicadores');
     if (!novo && nome !== g) {
       if (todosGrupos().includes(nome)) return toast('Já existe um grupo com esse nome');
       for (const p of D.publicadores.filter(p => p.grupo === g)) await store.put('publicadores', p.id, { ...p, grupo: nome });
       for (const t of D.territorios.filter(t => t.grupo === g)) await store.put('territorios', t.id, { ...t, grupo: nome });
       delete info[g];
     }
-    info[nome] = { ...(info[nome] || {}), superintendente: sup };
+    info[nome] = { ...(info[nome] || {}), superintendente: sup, ajudante: ajd };
     await store.put('config', 'app', { ...cfg(), gruposInfo: info }); closeModal(); toast('Grupo salvo');
   };
 }
@@ -760,8 +777,10 @@ VIEWS.relatorios = () => {
   const meses = [...new Set([mesAnterior(), mesAtual(), ...D.relatorios.map(x => x.mes)])].sort().reverse();
   return `<div class="chips">${meses.map(x => `<button data-act="relMes" data-id="${x}" class="${x === m ? 'on' : ''}">${esc(mesLabel(x))}</button>`).join('')}</div>
     <div class="grid2" style="margin-bottom:14px"><div class="stat"><b>${env.length}/${lista.length}</b><span>enviados</span></div><div class="stat"><b>${soma('estudos')}</b><span>estudos · ${soma('horas')} h</span></div></div>
+    ${isSupremo(meP()) ? '<p class="small muted">Toque no ✎ para lançar ou corrigir o relatório de qualquer irmão.</p>' : ''}
     <div class="card list">${lista.map(p => { const x = rels.find(y => y.pub === p.id);
       return `<div class="it"><div class="sp"><b>${esc(p.nome)}</b><div class="small muted">${esc(p.grupo || '')} · ${esc(p.tipo || '')}</div>${x && x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}</div>
+        ${isSupremo(meP()) ? `<button class="icon-btn" data-act="relPor" data-id="${esc(p.id)}" title="Lançar relatório">✎</button>` : ''}
         ${x ? `<div style="text-align:right"><span class="pill ${x.participou === false ? 'bad' : 'ok'}">${x.participou === false ? 'Não participou' : 'Participou'}</span><div class="small muted">${x.estudos || 0} est.${x.horas ? ' · ' + x.horas + ' h' : ''}${x.creditos ? ' · ' + x.creditos + ' cr' : ''}</div></div>` : '<span class="pill warn">Pendente</span>'}</div>`; }).join('')}</div>`;
 };
 
@@ -811,10 +830,10 @@ VIEWS.historico = () => {
 const minhasSol = tipo => D.solicitacoes.filter(s => s.pub === S.me && s.tipo === tipo).sort((a, b) => (b.criado || '').localeCompare(a.criado || ''));
 const solList = tipo => { const l = minhasSol(tipo); return l.length ? `<div class="sec">Minhas solicitações</div><div class="card list">${l.map(s => `<div class="it"><div class="sp small">${solDesc(s)}<div class="muted">${fmt(s.criado)}</div></div><span class="pill ${s.status === 'pendente' ? 'warn' : s.status === 'aprovado' ? 'ok' : 'bad'}">${esc(s.status)}</span>${s.status === 'pendente' ? `<button class="icon-btn" data-act="delSol" data-id="${esc(s.id)}">✕</button>` : ''}</div>`).join('')}</div>` : ''; };
 VIEWS.grupo = () => { const me = meP(); const g = me.grupo; if (!g) return '<div class="empty">Você ainda não está em um grupo.</div>';
-  const membros = pubs().filter(p => p.grupo === g); const sup = supDoGrupo(g);
+  const membros = pubs().filter(p => p.grupo === g); const sup = supDoGrupo(g), ajd = ((cfg().gruposInfo || {})[g] || {}).ajudante;
   const saidas = D.saidas.filter(s => s.grupo === g || s.grupo === 'Todos');
   const terrs = D.territorios.filter(t => t.grupo === g);
-  return `<div class="card"><h3>${esc(g)}</h3>${sup ? `<div class="small">Superintendente: <b>${nameTag(sup)}</b></div>` : ''}<div class="small muted">${membros.length} publicadores · ${terrs.length} territórios</div></div>
+  return `<div class="card"><h3>${esc(g)}</h3>${sup ? `<div class="small">Superintendente: <b>${nameTag(sup)}</b></div>` : ''}${ajd ? `<div class="small">Ajudante: <b>${nameTag(ajd)}</b></div>` : ''}<div class="small muted">${membros.length} publicadores · ${terrs.length} territórios</div></div>
     <div class="sec">Publicadores</div><div class="card list">${membros.map(p => `<div class="it"><div class="sp">${nameTag(p.nome)}<div class="small muted">${esc(p.tipo || '')}</div></div></div>`).join('')}</div>
     ${saidas.length ? `<div class="sec">Saídas</div><div class="card list">${saidas.map(s => `<div class="it"><div class="k">${esc(s.dia)} ${esc(s.hora)}</div><div class="v">${esc(s.local)}</div></div>`).join('')}</div>` : ''}`; };
 VIEWS.pedirTerr = () => { const disp = D.territorios.filter(t => !(t.inicio && !t.termino)).sort((a, b) => (parseInt(a.numero) || 0) - (parseInt(b.numero) || 0));
@@ -1524,7 +1543,7 @@ const ACTIONS = {
         if (lp) for (const n of notasDe(id)) await store.del('terrNotas', n.id);
         toast('Território concluído!'); }, 'Terminei');
   },
-  cargoEdit: id => cargoEdit(id), grupoEdit: id => grupoEdit(id), terrMapa: id => terrMapa(id), terrNotas: id => terrNotas(id), ovGps: () => ovGps(),
+  cargoEdit: id => cargoEdit(id), grupoEdit: id => grupoEdit(id), relPor: id => relPor(id), terrMapa: id => terrMapa(id), terrNotas: id => terrNotas(id), ovGps: () => ovGps(),
   zoom: id => { const t = D.territorios.find(x => x.id === id); const m = $('#modal'); m.innerHTML = `<div class="sheet"><h2>Território ${esc(t.numero)}</h2><img src="${esc(t.imagem)}" style="width:100%"><button class="btn block" style="margin-top:10px" id="zz">Fechar</button></div>`; m.classList.remove('hidden'); $('#zz').onclick = closeModal; m.onclick = e => { if (e.target === m) closeModal(); }; },
   trocar: () => { S.me = null; LS.set('cg_me', null); render(); },
   sair: () => { S.me = null; LS.set('cg_me', null); render(); },
