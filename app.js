@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.16.0';
+const VERSAO = '1.17.0';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -35,7 +35,7 @@ const LS = {
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), 2400); }
 
 // ================= armazenamento =================
-const COLS = ['config', 'publicadores', 'vmc', 'fds', 'designacoes', 'saidas', 'carrinho', 'relatorios', 'anuncios', 'territorios', 'atividade', 'solicitacoes', 'programas', 'saidasAlt', 'estudos', 'terrNotas'];
+const COLS = ['config', 'publicadores', 'vmc', 'fds', 'designacoes', 'saidas', 'carrinho', 'relatorios', 'anuncios', 'territorios', 'atividade', 'solicitacoes', 'programas', 'saidasAlt', 'estudos', 'terrNotas', 'histDesig'];
 
 class LocalStore {
   constructor() { this.data = LS.get('cg_data', {}); this.subs = {}; this.demo = true; }
@@ -155,15 +155,15 @@ function terrIniciais(put) {
 }
 // ================= dados de demonstração =================
 function seedDemo() {
-  if (store.list('config').length && LS.get('cg_seedv', 1) === 15) return;
-  store.data = {}; LS.set('cg_seedv', 15); S.me = null; S.unlocked = false; S.view = 'inicio';
+  if (store.list('config').length && LS.get('cg_seedv', 1) === 16) return;
+  store.data = {}; LS.set('cg_seedv', 16); S.me = null; S.unlocked = false; S.view = 'inicio';
   const put = (c, id, o) => { (store.data[c] = store.data[c] || {})[id || uid()] = o; };
   put('config', 'app', { gruposInfo: { 'Grupo 1': { superintendente: 'Andrey Menezes' }, 'Grupo 2': { superintendente: 'Marcello Vieira' }, 'Grupo 3': { superintendente: 'Ruan Vieira' } }, terrCorte: today(), nome: 'Congregação Velha Marabá', horaVmc: '19:30', horaFds: '19:00', relatoriosAtivos: true });
   const P = [['Jonata Lima', 'Grupo 1', 'Pioneiro regular', 'Servo ministerial'], ['Andrey Menezes', 'Grupo 1', 'Publicador', 'Ancião'], ['Eduardo Menezes', 'Grupo 1', 'Publicador', 'Servo ministerial'], ['Amanda Silva', 'Grupo 1', 'Pioneiro auxiliar', ''],
     ['Marcello Vieira', 'Grupo 2', 'Publicador', 'Ancião'], ['Adryel dos Prazeres', 'Grupo 2', 'Publicador', 'Servo ministerial'], ['Carlos Pio', 'Grupo 2', 'Publicador', ''], ['Kátria Lima', 'Grupo 2', 'Pioneiro regular', ''],
     ['Ruan Vieira', 'Grupo 3', 'Publicador', 'Ancião'], ['Nicolas dos Anjos', 'Grupo 3', 'Publicador', ''], ['Hugo Santos', 'Grupo 3', 'Publicador', 'Servo ministerial'], ['Ana Beatriz Sousa', 'Grupo 3', 'Publicador', ''], ['Cléo Vieira', 'Grupo 3', 'Publicador', ''], ['Rafael Menezes', 'Grupo 1', 'Publicador', ''], ['Sander Souza', 'Grupo 2', 'Publicador', 'Servo ministerial'], ['Rian Ferreira', 'Grupo 3', 'Publicador', 'Servo ministerial']];
   const ROLES = { 'Andrey Menezes': [['admin'], '1111'], 'Hugo Santos': [['superintendente'], '8888'], 'Jonata Lima': [['admin', 'territorios', 'dirigente'], '2222'], 'Eduardo Menezes': [['publicacoes', 'dirigente'], '3333'], 'Rian Ferreira': [['mecanicas'], '4444'], 'Sander Souza': [['carrinho'], '5555'], 'Carlos Pio': [['dirigente'], '6666'], 'Amanda Silva': [['testemunho'], '7003'] };
-  P.forEach(([nome, grupo, tipo, priv], i) => { const r = ROLES[nome]; put('publicadores', 'p' + i, { nome, grupo, tipo, priv, superintendente: ['Andrey Menezes', 'Marcello Vieira', 'Ruan Vieira'][Number(grupo.slice(-1)) - 1], cargos: r ? r[0] : [], ...(nome === 'Jonata Lima' ? { supremo: true } : {}), pin: r ? r[1] : ({ 'Marcello Vieira': '1212', 'Ruan Vieira': '1313' })[nome] || String(7000 + i) }); });
+  P.forEach(([nome, grupo, tipo, priv], i) => { const r = ROLES[nome]; put('publicadores', 'p' + i, { nome, grupo, tipo, priv, sexo: /^(Amanda|Ana|Camila|Cléo|Kátria|Fátima|Telma|Sofia|Maria|Luana|Jenniffer|Tainara|Samanda|Valdilene|Valquenia|Simone|Silmara|Zélia|Eliene|Fernanda|Raimunda|Terezinha|Adelle|Ivonete|Solange|Francinete|Kélida|Luiza)/.test(nome) || /a$/.test(nome.split(' ')[0]) ? 'Irmã' : 'Irmão', superintendente: ['Andrey Menezes', 'Marcello Vieira', 'Ruan Vieira'][Number(grupo.slice(-1)) - 1], cargos: r ? r[0] : [], ...(nome === 'Jonata Lima' ? { supremo: true } : {}), pin: r ? r[1] : ({ 'Marcello Vieira': '1212', 'Ruan Vieira': '1313' })[nome] || String(7000 + i) }); });
   const seg = monday(today());
   for (let w = 0; w < 4; w++) {
     const qui = addDays(seg, 3 + 7 * w), sab = addDays(seg, 5 + 7 * w);
@@ -573,6 +573,7 @@ VIEWS.vmcDet = () => {
       ${line(hm(rows.revisao), 'Revisão / Prévia / Anúncios (3 min.)')}
       ${line(hm(rows.final), esc(x.canticoFim || 'Cântico'), `<small>Oração final</small> ${nameTag(x.oracaoFim)}`)}
     </div>
+    ${can('vmc') && !isSup(meP()) ? `<button class="btn block" style="margin-top:12px" data-act="autoVmc" data-id="${esc(x.id)}">⚡ Preencher designações automaticamente</button><p class="small muted" style="margin-top:4px">Preenche só os campos vazios, seguindo as regras de cada parte e revezando quem fez há mais tempo. Depois dá para trocar qualquer nome no ✎.</p>` : ''}
     <button class="btn sm sec2" style="margin-top:12px" data-act="copyVmc" data-id="${esc(x.id)}">${IC.copy} Copiar programação</button>`;
 };
 
@@ -694,6 +695,50 @@ VIEWS.grupos = () => {
       return `<div class="it"><div class="sp"><b>${esc(g)}</b><div class="small muted">${n} publicador(es)</div><div class="small">Superintendente: <b>${sup ? esc(sup) : '— não definido'}</b></div>${((cfg().gruposInfo || {})[g] || {}).ajudante ? `<div class="small">Ajudante: <b>${esc(cfg().gruposInfo[g].ajudante)}</b></div>` : ''}</div>${ed ? `<button class="icon-btn" data-act="grupoEdit" data-id="${esc(g)}" title="Editar">✎</button>` : ''}</div>`; }).join('')}</div>` : '<div class="empty">Nenhum grupo ainda.</div>'}
     ${ed ? '<button class="btn block" data-act="grupoEdit" style="margin-top:12px">+ Novo grupo</button>' : ''}`;
 };
+// ================= designação automática da Vida e Ministério =================
+// regras: presidente, discurso de 10 min, joias, necessidades locais/vida cristã e dirigente do estudo = ancião ou servo;
+// leitura da Bíblia = irmãos (qualquer um); orações e leitor do estudo = irmãos batizados;
+// "Faça seu melhor" = todos, em duplas do mesmo sexo; o discurso dessa seção = irmão batizado; "O que você diria?" (consideração) = ancião ou servo.
+const homem = p => p.sexo === 'Irmão', mulher = p => p.sexo === 'Irmã';
+const batizado = p => (p.tipo || '') !== 'Publicador não batizado';
+const nomeado = p => ['Ancião', 'Servo ministerial'].includes(p.priv);
+const podeParte = p => p.designar !== 'Não' && !(p.supremo && !p.sexo) && !!p.sexo;
+function catParte(p) {
+  const t = (p.t || '').toLowerCase();
+  if (p.s === 'tesouros') return /joias/.test(t) ? 'joias' : /leitura da b[ií]blia/.test(t) ? 'leitura' : 'tesouros';
+  if (p.s === 'ministerio') return /discurso/.test(t) ? 'minDiscurso' : /o que voc[eê] diria|considera[çc][ãa]o/.test(t + ' ' + (p.d || '').toLowerCase()) ? 'minConsid' : 'ministerio';
+  return /estudo b[ií]blico/.test(t) ? 'ebc' : 'vida';
+}
+const REGRA = { presidente: p => homem(p) && nomeado(p), oracao: p => homem(p) && batizado(p), tesouros: p => homem(p) && nomeado(p), joias: p => homem(p) && nomeado(p),
+  leitura: p => homem(p), ministerio: p => true, minConsid: p => homem(p) && nomeado(p), minDiscurso: p => homem(p) && batizado(p), vida: p => homem(p) && nomeado(p), ebc: p => homem(p) && nomeado(p), ebcLeitor: p => homem(p) && batizado(p) };
+function escolher(cat, usados, filtro = () => true) {
+  const h = id => (D.histDesig.find(x => x.id === id) || {}), ult = id => { const x = h(id); return (x[cat] || '') + '|' + (x.ultima || ''); };
+  const c = D.publicadores.filter(p => podeParte(p) && REGRA[cat](p) && filtro(p) && !usados.has(p.nome));
+  if (!c.length) return null;
+  c.sort((a, b) => ult(a.id).localeCompare(ult(b.id)) || Math.random() - .5);
+  const menor = ult(c[0].id), empate = c.filter(p => ult(p.id) === menor);
+  return empate[Math.floor(Math.random() * empate.length)];
+}
+async function autoVmc(id) {
+  const x = D.vmc.find(v => v.id === id); if (!x) return;
+  const semSexo = D.publicadores.filter(p => p.designar !== 'Não' && !p.sexo && !p.supremo).length;
+  if (D.publicadores.filter(podeParte).length < 6) return toast('Marque "Irmão ou irmã" no cadastro dos publicadores antes');
+  const usados = new Set([x.presidente, x.oracaoIni, x.oracaoFim, ...(x.partes || []).flatMap(p => [p.n, p.n2])].filter(Boolean));
+  const marcar = []; const pega = (cat, f) => { const p = escolher(cat, usados, f); if (p) { usados.add(p.nome); marcar.push([p, cat]); } return p ? p.nome : ''; };
+  const o = { ...x, partes: (x.partes || []).map(p => ({ ...p })) };
+  if (!o.presidente) o.presidente = pega('presidente');
+  for (const p of o.partes) {
+    const cat = catParte(p);
+    if (cat === 'ebc') { if (!p.n) p.n = pega('ebc'); if (!p.n2) p.n2 = pega('ebcLeitor'); continue; }
+    if (!p.n) p.n = pega(cat);
+    if (cat === 'ministerio' && !p.n2 && p.n) { const tit = D.publicadores.find(q => q.nome === p.n); p.n2 = pega('ministerio', q => tit && q.sexo === tit.sexo); }
+  }
+  if (!o.oracaoIni) o.oracaoIni = pega('oracao');
+  if (!o.oracaoFim) o.oracaoFim = pega('oracao');
+  await store.put('vmc', id, o);
+  for (const [p, cat] of marcar) { const h = D.histDesig.find(y => y.id === p.id) || {}; const n = { ...h, [cat]: x.data, ultima: x.data, total: (h.total || 0) + 1, nome: p.nome }; delete n.id; await store.put('histDesig', p.id, n); }
+  toast(`${marcar.length} designações preenchidas${semSexo ? ` · ${semSexo} sem "irmão/irmã" ficaram de fora` : ''}`);
+}
 function relPor(pid) {
   if (!isSupremo(meP())) return toast('Só o admin supremo');
   const p = D.publicadores.find(x => x.id === pid); if (!p) return;
@@ -1035,7 +1080,7 @@ const FORMS = {
   carrinho: { title: 'Horário do carrinho', fields: [['data', 'Data', 'date'], ['hora', 'Horário (ex.: 07:00 – 09:00)', 'text'], ['local', 'Local', 'text'], ['vagas', 'Vagas', 'number'], ['inscritos', 'Inscritos (separados por vírgula)', 'csv']] },
   anuncios: { title: 'Quadro de anúncios', fields: [['tipo', 'Tipo', 'select', ['Anúncio', 'Documento', 'Evento']], ['titulo', 'Título', 'text'], ['texto', 'Texto', 'textarea'], ['data', 'Data do evento / anúncio', 'date'], ['ate', 'Mostrar até (depois é apagado sozinho)', 'date'], ['cancela', 'Evento substitui as reuniões da semana (assembleia, congresso)', 'check']] },
   programas: { title: 'Programação personalizada', fields: [['titulo', 'Título', 'text'], ['data', 'Data', 'date'], ['texto', 'Programação (uma linha por item)', 'textarea']] },
-  publicadores: { title: 'Publicador', fields: [['nome', 'Nome', 'text'], ['grupo', 'Grupo', 'grupo'], ['tipo', 'Tipo', 'select', ['Publicador', 'Pioneiro auxiliar', 'Pioneiro regular', 'Publicador não batizado']], ['priv', 'Privilégio', 'select', ['', 'Servo ministerial', 'Ancião']], ['cargos', 'Cargos no app', 'cargos'], ['pin', 'PIN pessoal', 'pinview']] },
+  publicadores: { title: 'Publicador', fields: [['nome', 'Nome', 'text'], ['sexo', 'Irmão ou irmã', 'select', ['', 'Irmão', 'Irmã']], ['grupo', 'Grupo', 'grupo'], ['tipo', 'Tipo', 'select', ['Publicador', 'Pioneiro auxiliar', 'Pioneiro regular', 'Publicador não batizado']], ['priv', 'Privilégio', 'select', ['', 'Servo ministerial', 'Ancião']], ['designar', 'Recebe partes nas reuniões', 'select', ['Sim', 'Não']], ['cargos', 'Cargos no app', 'cargos'], ['pin', 'PIN pessoal', 'pinview']] },
   territorios: { title: 'Território', fields: [['numero', 'Número', 'text'], ['nome', 'Bairro / nome', 'text'], ['grupo', 'Grupo', 'grupo'], ['imagem', 'Imagem do mapa', 'image'], ['dirigente', 'Dirigente', 'pub'], ['inicio', 'Data de início', 'date'], ['termino', 'Data de término', 'date']] }
 };
 const nextDow = (dow) => { const d = parse(today()); while (d.getDay() !== dow) d.setDate(d.getDate() + 1); return iso(d); };
@@ -1557,7 +1602,7 @@ const ACTIONS = {
         if (lp) for (const n of notasDe(id)) await store.del('terrNotas', n.id);
         toast('Território concluído!'); }, 'Terminei');
   },
-  cargoEdit: id => cargoEdit(id), grupoEdit: id => grupoEdit(id), relPor: id => relPor(id), terrMapa: id => terrMapa(id), terrNotas: id => terrNotas(id), ovGps: () => ovGps(),
+  autoVmc: id => autoVmc(id), cargoEdit: id => cargoEdit(id), grupoEdit: id => grupoEdit(id), relPor: id => relPor(id), terrMapa: id => terrMapa(id), terrNotas: id => terrNotas(id), ovGps: () => ovGps(),
   zoom: id => { const t = D.territorios.find(x => x.id === id); const m = $('#modal'); m.innerHTML = `<div class="sheet"><h2>Território ${esc(t.numero)}</h2><img src="${esc(t.imagem)}" style="width:100%"><button class="btn block" style="margin-top:10px" id="zz">Fechar</button></div>`; m.classList.remove('hidden'); $('#zz').onclick = closeModal; m.onclick = e => { if (e.target === m) closeModal(); }; },
   trocar: () => { S.me = null; LS.set('cg_me', null); render(); },
   sair: () => { S.me = null; LS.set('cg_me', null); render(); },
@@ -1587,5 +1632,7 @@ async function start() {
   }));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+// atalhos para manutenção pelo console do navegador
+window.__zb = { parseApostila, aplicarSemanas, autoVmc, dados: () => D };
 start();
 })();
