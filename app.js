@@ -1726,6 +1726,6 @@ async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 // atalhos para manutenção pelo console do navegador
-window.__zb = { parseApostila, aplicarSemanas, autoVmc, dados: () => D };
+window.__zb = { parseApostila, aplicarSemanas, autoVmc, autoMec, catParte, limpezaDe, dados: () => D, store: () => store };
 start();
 })();
