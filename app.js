@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.14.0';
+const VERSAO = '1.15.0';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -90,12 +90,13 @@ const CARGOS = {
   publicacoes: ['Servo de publicações', 'Atende pedidos de publicações'],
   mecanicas: ['Designações mecânicas', 'Indicadores, áudio e vídeo, microfones, palco'],
   carrinho: ['Testemunho público', 'Escala do carrinho'],
+  testemunho: ['Participa do testemunho público', 'Vê e se inscreve nos horários do carrinho'],
   secretario: ['Secretário', 'Relatórios da congregação']
 };
 const CARGOS_BASE = Object.keys(CARGOS);
 // funções que podem ser dadas a um cargo criado pelo admin supremo
 const FUNCOES = [['terr.mover', 'Iniciar e terminar territórios'], ['terr.edit', 'Editar territórios e mapas'], ['sol.territorio', 'Atender pedidos de território'],
-  ['sol.publicacoes', 'Atender pedidos de publicações'], ['designacoes', 'Editar designações mecânicas'], ['carrinho', 'Editar escala do testemunho público'],
+  ['sol.publicacoes', 'Atender pedidos de publicações'], ['designacoes', 'Editar designações mecânicas'], ['carrinho', 'Editar escala do testemunho público'], ['testemunho', 'Participar do testemunho público (carrinho)'],
   ['saidas', 'Editar saídas de campo'], ['vmc', 'Editar Vida e Ministério'], ['fds', 'Editar reunião de fim de semana'], ['programas', 'Editar programações'],
   ['anuncios', 'Editar anúncios e eventos'], ['relatorios', 'Ver e arquivar relatórios'],
   ['ver.tudo', 'Ver tudo no app (sem editar)']];
@@ -117,6 +118,9 @@ const isSupremo = p => !!(p && p.supremo);
 const isAdm = p => isSupremo(p) || cargosDe(p).includes('admin');
 const temCargo = p => isSupremo(p) || isElder(p) || cargosDe(p).length > 0;
 const fnDe = p => cargosDe(p).flatMap(c => CARGO_FN[c] || []);
+// testemunho público: só quem tem o cargo vê e participa (anciãos, admin supremo e quem cuida da escala também; o superintendente só vê)
+const participaCarrinho = (p = meP()) => !!p && (isSupremo(p) || isElder(p) || ['testemunho', 'carrinho'].some(c => cargosDe(p).includes(c)) || fnDe(p).some(f => f === 'testemunho' || f === 'carrinho'));
+const verCarrinho = (p = meP()) => participaCarrinho(p) || isSup(p);
 const can = k => { const p = meP(); if (!p) return false; if (isSupremo(p)) return true; if (ADMIN_ONLY.includes(k)) return isAdm(p); if (isElder(p)) return true; return (PERM[k] || []).some(c => cargosDe(p).includes(c)) || fnDe(p).includes(k); };
 const isAdmin = () => isElder(meP());
 const isSup = p => !isSupremo(p) && (cargosDe(p).includes('superintendente') || fnDe(p).includes('ver.tudo'));
@@ -151,14 +155,14 @@ function terrIniciais(put) {
 }
 // ================= dados de demonstração =================
 function seedDemo() {
-  if (store.list('config').length && LS.get('cg_seedv', 1) === 14) return;
-  store.data = {}; LS.set('cg_seedv', 14); S.me = null; S.unlocked = false; S.view = 'inicio';
+  if (store.list('config').length && LS.get('cg_seedv', 1) === 15) return;
+  store.data = {}; LS.set('cg_seedv', 15); S.me = null; S.unlocked = false; S.view = 'inicio';
   const put = (c, id, o) => { (store.data[c] = store.data[c] || {})[id || uid()] = o; };
   put('config', 'app', { gruposInfo: { 'Grupo 1': { superintendente: 'Andrey Menezes' }, 'Grupo 2': { superintendente: 'Marcello Vieira' }, 'Grupo 3': { superintendente: 'Ruan Vieira' } }, terrCorte: today(), nome: 'Congregação Velha Marabá', horaVmc: '19:30', horaFds: '19:00', relatoriosAtivos: true });
   const P = [['Jonata Lima', 'Grupo 1', 'Pioneiro regular', 'Servo ministerial'], ['Andrey Menezes', 'Grupo 1', 'Publicador', 'Ancião'], ['Eduardo Menezes', 'Grupo 1', 'Publicador', 'Servo ministerial'], ['Amanda Silva', 'Grupo 1', 'Pioneiro auxiliar', ''],
     ['Marcello Vieira', 'Grupo 2', 'Publicador', 'Ancião'], ['Adryel dos Prazeres', 'Grupo 2', 'Publicador', 'Servo ministerial'], ['Carlos Pio', 'Grupo 2', 'Publicador', ''], ['Kátria Lima', 'Grupo 2', 'Pioneiro regular', ''],
     ['Ruan Vieira', 'Grupo 3', 'Publicador', 'Ancião'], ['Nicolas dos Anjos', 'Grupo 3', 'Publicador', ''], ['Hugo Santos', 'Grupo 3', 'Publicador', 'Servo ministerial'], ['Ana Beatriz Sousa', 'Grupo 3', 'Publicador', ''], ['Cléo Vieira', 'Grupo 3', 'Publicador', ''], ['Rafael Menezes', 'Grupo 1', 'Publicador', ''], ['Sander Souza', 'Grupo 2', 'Publicador', 'Servo ministerial'], ['Rian Ferreira', 'Grupo 3', 'Publicador', 'Servo ministerial']];
-  const ROLES = { 'Andrey Menezes': [['admin'], '1111'], 'Hugo Santos': [['superintendente'], '8888'], 'Jonata Lima': [['admin', 'territorios', 'dirigente'], '2222'], 'Eduardo Menezes': [['publicacoes', 'dirigente'], '3333'], 'Rian Ferreira': [['mecanicas'], '4444'], 'Sander Souza': [['carrinho'], '5555'], 'Carlos Pio': [['dirigente'], '6666'] };
+  const ROLES = { 'Andrey Menezes': [['admin'], '1111'], 'Hugo Santos': [['superintendente'], '8888'], 'Jonata Lima': [['admin', 'territorios', 'dirigente'], '2222'], 'Eduardo Menezes': [['publicacoes', 'dirigente'], '3333'], 'Rian Ferreira': [['mecanicas'], '4444'], 'Sander Souza': [['carrinho'], '5555'], 'Carlos Pio': [['dirigente'], '6666'], 'Amanda Silva': [['testemunho'], '7003'] };
   P.forEach(([nome, grupo, tipo, priv], i) => { const r = ROLES[nome]; put('publicadores', 'p' + i, { nome, grupo, tipo, priv, superintendente: ['Andrey Menezes', 'Marcello Vieira', 'Ruan Vieira'][Number(grupo.slice(-1)) - 1], cargos: r ? r[0] : [], ...(nome === 'Jonata Lima' ? { supremo: true } : {}), pin: r ? r[1] : ({ 'Marcello Vieira': '1212', 'Ruan Vieira': '1313' })[nome] || String(7000 + i) }); });
   const seg = monday(today());
   for (let w = 0; w < 4; w++) {
@@ -338,7 +342,7 @@ function render() {
   const ps = pushState(); if (ps !== 'ok' && ps !== 'off') { app.innerHTML = pushGateHTML(ps); bindPushGate(); return; }
   if (ps === 'ok') setTimeout(renovarPush, 1500);
   syncCargos(); TABS = tabsFor();
-  if (!ROUTES[S.view] || ((S.view === 'territorios' || S.view === 'mapaGeral') && !ver('territorios'))) S.view = 'inicio';
+  if (!ROUTES[S.view] || ((S.view === 'territorios' || S.view === 'mapaGeral') && !ver('territorios')) || (S.view === 'carrinho' && !verCarrinho())) S.view = 'inicio';
   const [title, parent] = ROUTES[S.view];
   const tab = parent || S.view;
   backTo = parent ? (S.view === 'vmcDet' || S.view === 'fdsDet' ? (S._from || parent) : parent) : null;
@@ -525,7 +529,7 @@ VIEWS.programas = () => {
   return block('Reunião Vida e Ministério', meetingList('vmc', 3), 'sec-vmc') +
     block('Reunião de fim de semana', meetingList('fds', 3), 'sec-fds') +
     block('Serviço de campo', (() => { const pr = proximasSaidas(7).slice(0, 3); return pr.length ? pr.map(s => `<div class="mini-row static"><b>${fmtShort(s.data)} ${esc(s.hora || '')}${s.alt ? ` · ${esc(s.extra ? 'extra' : s.alt.tipo.toLowerCase())}` : ''}</b><span>${s.alt && s.alt.tipo === 'Cancelada' ? '<s>' : ''}${esc(s.local || '')} · ${nameTag(s.dirigente)}${s.alt && s.alt.tipo === 'Cancelada' ? '</s>' : ''}</span></div>`).join('') + `<button class="more" data-go="campo">Ver todas ${IC.chev}</button>` : '<div class="muted">Nenhum</div>' + `<button class="more" data-go="campo">Ver saídas ${IC.chev}</button>`; })()) +
-    block('Testemunho público', linkRow('carrinho', '🛒', 'Horários do carrinho', carr ? `${carr} horário(s) disponível(is)` : 'Nenhum horário marcado')) +
+    (verCarrinho() ? block('Testemunho público', linkRow('carrinho', '🛒', 'Horários do carrinho', carr ? `${carr} horário(s) disponível(is)` : 'Nenhum horário marcado')) : '') +
     block('Programações personalizadas', prog.length ? prog.map(p => linkRow('personalizadas', '🗓️', esc(p.titulo), p.data ? fmtLong(p.data) : '', '', p.id)).join('') : '<div class="muted">Nenhum</div>' + (can('programas') ? `<button class="btn sm sec2" style="margin-top:10px" data-act="new_programas">+ Adicionar</button>` : ''));
 };
 
@@ -651,7 +655,7 @@ VIEWS.eventos = () => {
 VIEWS.mais = () => {
   const pend = D.solicitacoes.filter(s => s.status === 'pendente' && solVer().includes(s.tipo)).length;
   return block('Reuniões', linkRow('designacoes', '🎤', 'Designações mecânicas', 'Indicadores, áudio e vídeo, microfones, palco, limpeza')) +
-    block('Campo', linkRow('campo', '📍', 'Saídas de campo', 'Dias, horários e dirigentes') + linkRow('carrinho', '🛒', 'Testemunho público', 'Escala do carrinho')) +
+    block('Campo', linkRow('campo', '📍', 'Saídas de campo', 'Dias, horários e dirigentes') + (verCarrinho() ? linkRow('carrinho', '🛒', 'Testemunho público', 'Escala do carrinho') : '')) +
     block('Quadro', linkRow('anuncios', '📣', 'Anúncios e documentos', '') + linkRow('eventos', '🏛️', 'Eventos', 'Assembleias, congressos, visitas')) +
     (() => { const items = (ver('publicadores.ver') ? linkRow('publicadores', '👥', 'Publicadores', can('publicadores') ? `${D.publicadores.length} cadastrados · cargos e PINs` : `${D.publicadores.length} cadastrados`) : '') +
       (solVer().length ? linkRow('solicitacoes', '📥', 'Solicitações', solVer().map(t => SOL_T[t]).join(', '), pend ? `<span class="count">${pend}</span>` : '') : '') +
@@ -1497,7 +1501,7 @@ const ACTIONS = {
   terrFiltro: id => { S.terrFiltro = id; render(); },
   relMes: id => { S.relMes = id; render(); },
   solFiltro: id => { S.solFiltro = id; render(); },
-  cartIn: async id => { if (isSup(meP())) return; const x = D.carrinho.find(c => c.id === id); const ins = [...(x.inscritos || [])]; if (ins.length >= Number(x.vagas || 2)) return toast('Horário completo'); ins.push(myName()); await store.put('carrinho', id, { ...x, inscritos: ins }); toast('Inscrito!'); },
+  cartIn: async id => { if (isSup(meP())) return; if (!participaCarrinho()) return toast('Só quem tem o cargo de testemunho público pode se inscrever'); const x = D.carrinho.find(c => c.id === id); const ins = [...(x.inscritos || [])]; if (ins.length >= Number(x.vagas || 2)) return toast('Horário completo'); ins.push(myName()); await store.put('carrinho', id, { ...x, inscritos: ins }); toast('Inscrito!'); },
   cartOut: async id => { const x = D.carrinho.find(c => c.id === id); await store.put('carrinho', id, { ...x, inscritos: (x.inscritos || []).filter(n => !isMe(n)) }); toast('Você saiu do horário'); },
   sendRel: async () => { if (isSup(meP())) return;
     const mes = mesAnterior(), R = resumoMes(mes);
