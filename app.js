@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.2';
+const VERSAO = '1.19.3';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -770,7 +770,10 @@ const GRUPO_CAT = { indicador: 'mec', seguranca: 'mec', volante: 'mec', mesa: 'm
 function escolher(cat, usados, filtro = () => true, data = '') {
   const g = GRUPO_CAT[cat] || cat;
   // quem fez há mais tempo (no mesmo tipo de designação) vem primeiro; depois quem fez menos vezes
-  const chave = id => { const x = histDe(id); return [(x['g_' + g] || x[cat] || ''), String(x['n_' + g] || 0).padStart(4, '0'), x.ultima || ''].join('|'); };
+  // nas mecânicas, áudio e vídeo também conta: quem fez a mesa recentemente fica por último para indicador/segurança/volante
+  const ult = x => g === 'mec' ? [x.g_mec || '', x.g_mesa || ''].sort().pop() : (x['g_' + g] || x[cat] || '');
+  const qtd = x => g === 'mec' ? (x.n_mec || 0) + (x.n_mesa || 0) : (x['n_' + g] || 0);
+  const chave = id => { const x = histDe(id); return [ult(x), String(qtd(x)).padStart(4, '0'), x.ultima || ''].join('|'); };
   const c = D.publicadores.filter(p => podeParte(p) && REGRA[cat](p) && filtro(p) && !usados.has(p.nome) && !usados.has(curto(p.nome)));
   if (!c.length) return null;
   c.sort((a, b) => chave(a.id).localeCompare(chave(b.id)));
