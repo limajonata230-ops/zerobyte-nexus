@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.0';
+const VERSAO = '1.19.1';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -796,7 +796,7 @@ async function autoVmc(id, quieto) {
 async function imagemVmc(id) {
   const x = D.vmc.find(v => v.id === id); if (!x) return;
   const { rows, out, ps } = vmcHorarios(x), hm2 = m => { const h = Math.floor(m / 60), mm = m % 60; return `${h > 12 ? h - 12 : h}:${String(mm).padStart(2, '0')}`; };
-  const W = 1080, P = 38, RH = 46, cv = document.createElement('canvas'), c = cv.getContext('2d');
+  const W = 1080, P = 38, RH = 50, cv = document.createElement('canvas'), c = cv.getContext('2d');
   const SEC = { tesouros: ['TESOUROS DA PALAVRA DE DEUS', '#3d7f86', '#d3e7e8', '#7cb2b7', '◆'], ministerio: ['FAÇA SEU MELHOR NO MINISTÉRIO', '#c08a12', '#f7efde', '#e3bf6a', '✿'], vida: ['NOSSA VIDA CRISTÃ', '#c0392b', '#f4dcdc', '#e08a8a', '♣'] };
   const linhas = [['bar'], ['row', hm2(rows.ini), x.canticoIni || 'Cântico', 'Oração inicial', curtoLista(x.oracaoIni), '#dbe6f4', '#a9c3e6'], ['row', hm2(rows.coment), 'Comentários iniciais', 'Presidente', curtoLista(x.presidente), '#dbe6f4', '#a9c3e6']];
   let n = 0;
@@ -806,7 +806,7 @@ async function imagemVmc(id) {
       const t = `${nl ? '' : n + '. '}${p.t}${/joias/i.test(p.t) && x.leitura ? ' ' + x.leitura : ''}${p.m ? ` (${p.m} min.)` : ''}`;
       linhas.push(['row', hm2(out[p.i]), t, ebc ? 'Dirigente' : '', ebc ? [curtoLista(p.n), 'Leitor', curtoLista(p.n2)] : (p.n ? curtoLista(p.n) + (p.n2 ? ' & ' + curtoLista(p.n2) : '') : ''), S2[2], S2[3], ebc]); } }
   linhas.push(['gap'], ['row', hm2(rows.revisao), 'Revisão / Prévia / Anúncios (3 min)', '', '', '#dbe6f4', '#a9c3e6'], ['row', hm2(rows.final), x.canticoFim || 'Cântico', 'Oração final', curtoLista(x.oracaoFim), '#dbe6f4', '#a9c3e6']);
-  const H = 150 + linhas.reduce((a, l) => a + (l[0] === 'sec' ? 58 : l[0] === 'bar' ? 56 : l[0] === 'gap' ? 10 : l[7] ? RH * 2 - 10 : RH), 0) + 30;
+  const H = 150 + linhas.reduce((a, l) => a + (l[0] === 'sec' ? 56 : l[0] === 'bar' ? 58 : l[0] === 'gap' ? 14 : l[7] ? RH * 2 - 8 : RH), 0) + 30;
   cv.width = W; cv.height = H; c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
   const F = (w, sz) => `${w} ${sz}px "Segoe UI", Calibri, Roboto, Arial, sans-serif`;
   c.fillStyle = '#111'; c.font = F(700, 30); c.textBaseline = 'middle'; c.fillText('Programação da reunião de meio de semana', P, 70);
@@ -814,21 +814,21 @@ async function imagemVmc(id) {
   let y = 110;
   const fit = (t, maxw) => { while (c.measureText(t).width > maxw && t.length > 4) t = t.slice(0, -2) + '…'; return t; };
   for (const l of linhas) {
-    if (l[0] === 'bar') { c.fillStyle = '#2f6db5'; c.fillRect(P, y, W - 2 * P, 50); c.fillStyle = '#fff'; c.font = F(600, 27); c.fillText(`${fmt(x.data)}${x.leitura ? ' | ' + x.leitura : ''}`, P + 14, y + 26); y += 56; continue; }
-    if (l[0] === 'gap') { y += 10; continue; }
-    if (l[0] === 'sec') { const [t, cor, bg, , ic] = l[1]; c.fillStyle = bg; c.fillRect(P, y, W - 2 * P, 52); c.fillStyle = cor; c.fillRect(P, y, 52, 52);
-      c.fillStyle = '#fff'; c.font = F(700, 26); c.textAlign = 'center'; c.fillText(ic, P + 26, y + 27); c.textAlign = 'left';
-      c.fillStyle = cor; c.font = F(700, 25); c.fillText(t, P + 66, y + 27);
-      if (l[2]) { c.fillStyle = '#111'; c.font = F(500, 22); c.textAlign = 'right'; c.fillText(fit(l[2], 430), W - P - 12, y + 27); c.textAlign = 'left'; }
-      y += 58; continue; }
-    const [, hora, txt, rot, nome, bg, tbg, dois] = l, rh = dois ? RH * 2 - 10 : RH;
-    c.fillStyle = bg; c.fillRect(P, y, W - 2 * P, rh - 4); c.fillStyle = tbg; c.fillRect(P, y, 52, rh - 4);
-    c.fillStyle = '#1a2b4a'; c.font = F(700, 21); c.textAlign = 'center'; c.fillText(hora, P + 26, y + RH / 2 - 2); c.textAlign = 'left';
+    if (l[0] === 'bar') { c.fillStyle = '#2f6db5'; c.fillRect(P, y, W - 2 * P, 56); c.fillStyle = '#fff'; c.font = F(600, 28); c.fillText(`${fmt(x.data)}${x.leitura ? ' | ' + x.leitura : ''}`, P + 16, y + 29); y += 58; continue; }
+    if (l[0] === 'gap') { y += 14; continue; }
+    if (l[0] === 'sec') { const [t, cor, bg, , ic] = l[1]; c.fillStyle = bg; c.fillRect(P, y, W - 2 * P, 54); c.fillStyle = cor; c.fillRect(P, y, 64, 54);
+      c.fillStyle = '#fff'; c.font = F(700, 26); c.textAlign = 'center'; c.fillText(ic, P + 32, y + 28); c.textAlign = 'left';
+      c.fillStyle = cor; c.font = F(700, 25); c.fillText(t, P + 80, y + 28);
+      if (l[2]) { c.fillStyle = '#111'; let f2 = 21; c.font = F(500, f2); while (c.measureText(l[2]).width > 470 && f2 > 15) { f2--; c.font = F(500, f2); } c.textAlign = 'right'; c.fillText(fit(l[2], 470), W - P - 12, y + 28); c.textAlign = 'left'; }
+      y += 56; continue; }
+    const [, hora, txt, rot, nome, bg, tbg, dois] = l, rh = dois ? RH * 2 - 8 : RH;
+    c.fillStyle = bg; c.fillRect(P, y, W - 2 * P, rh - 2); c.fillStyle = tbg; c.fillRect(P, y, 64, rh - 2);
+    c.fillStyle = '#1a2b4a'; c.font = F(700, 22); c.textAlign = 'center'; c.fillText(hora, P + 32, y + RH / 2 - 1); c.textAlign = 'left';
     const linhasNome = dois ? [[['Dirigente', 700], [nome[0] || '', 400]], [['Leitor', 700], [nome[2] || '', 400]]] : [[[rot || '', 700], [nome || '', 400]]];
     let larg = 0; for (const ln of linhasNome) { let w2 = 0; for (const [t, w] of ln) if (t) { c.font = F(w, w === 700 ? 17 : 22); w2 += c.measureText(t).width + 10; } larg = Math.max(larg, w2); }
-    let fs = 22, maxw = W - 2 * P - 66 - larg - 24; c.font = F(400, fs); while (c.measureText(txt).width > maxw && fs > 16) { fs--; c.font = F(400, fs); }
-    c.fillStyle = '#111'; c.fillText(fit(txt, maxw), P + 66, y + RH / 2 - 2);
-    linhasNome.forEach((ln, k) => { c.textAlign = 'right'; let xr = W - P - 12; const yy = y + RH / 2 - 2 + k * (RH - 10);
+    let fs = 22, maxw = W - 2 * P - 80 - larg - 24; c.font = F(400, fs); while (c.measureText(txt).width > maxw && fs > 16) { fs--; c.font = F(400, fs); }
+    c.fillStyle = '#111'; c.fillText(fit(txt, maxw), P + 80, y + RH / 2 - 1);
+    linhasNome.forEach((ln, k) => { c.textAlign = 'right'; let xr = W - P - 12; const yy = y + RH / 2 - 1 + k * (RH - 8);
       for (const [t, w] of [...ln].reverse()) { if (!t) continue; c.font = F(w, w === 700 ? 17 : 22); c.fillStyle = '#111'; c.fillText(t, xr, yy); xr -= c.measureText(t).width + 10; } });
     c.textAlign = 'left'; y += rh;
   }
