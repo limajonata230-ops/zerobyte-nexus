@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.7';
+const VERSAO = '1.19.8';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -772,8 +772,10 @@ function escolher(cat, usados, filtro = () => true, data = '') {
   // quem fez há mais tempo (no mesmo tipo de designação) vem primeiro; depois quem fez menos vezes
   // mecânicas: cada função tem seu rodízio; quem já teve qualquer designação mecânica na mesma semana fica por último
   const mecAntes = x => [x.g_mec || '', x.g_mesa || ''].sort().pop();
-  const naSemana = x => (g === 'mec' || g === 'mesa') && data && mecAntes(x) && Math.abs(daysBetween(mecAntes(x), data)) < 7 ? '1' : '0';
-  const chave = id => { const x = histDe(id); return [naSemana(x), x['g_' + g] || x[cat] || '', String(x['n_' + g] || 0).padStart(4, '0'), x.ultima || ''].join('|'); };
+  const naSemana = x => g === 'mec' && data && mecAntes(x) && Math.abs(daysBetween(mecAntes(x), data)) < 7 ? '1' : '0';
+  const chave = id => { const x = histDe(id);
+    if (g === 'mesa') return [String(x.n_mesa || 0).padStart(4, '0'), x.g_mesa || ''].join('|'); // áudio e vídeo: todos os aptos revezam por igual
+    return [naSemana(x), x['g_' + g] || x[cat] || '', String(x['n_' + g] || 0).padStart(4, '0'), x.ultima || ''].join('|'); };
   const c = D.publicadores.filter(p => podeParte(p) && REGRA[cat](p) && filtro(p) && !usados.has(p.nome) && !usados.has(curto(p.nome)));
   if (!c.length) return null;
   c.sort((a, b) => chave(a.id).localeCompare(chave(b.id)));
