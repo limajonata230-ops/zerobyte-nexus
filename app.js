@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.21.0';
+const VERSAO = '1.21.1';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -130,26 +130,31 @@ const can = k => { const p = meP(); if (!p) return false; if (isSupremo(p)) retu
 const isAdmin = () => isElder(meP());
 // ---------- rascunho e publicação das programações ----------
 const canP = (p, k) => { if (!p) return false; if (isSupremo(p)) return true; if (ADMIN_ONLY.includes(k)) return isAdm(p); if (isElder(p)) return true; return (PERM[k] || []).some(c => cargosDe(p).includes(c)) || fnDe(p).includes(k); };
-const editaProg = (p = meP()) => !!p && !isSup(p) && ['vmc', 'fds', 'designacoes'].some(k => canP(p, k));
+const isSupP = p => !isSupremo(p) && (cargosDe(p).includes('superintendente') || fnDe(p).includes('ver.tudo'));
 const PROG = ['vmc', 'fds', 'designacoes'], RAW = {};
+// quem edita cada tipo: designações das reuniões (vmc/fds) e designações mecânicas são separadas
+const editaCol = (c, p = meP()) => !!p && !isSupP(p) && canP(p, c);
+const editaProg = (p = meP()) => PROG.some(c => editaCol(c, p));
+const META_PUB = ['id', 'publicado', 'pendente', 'rascunho', 'publicadoEm', 'publicadoPor'];
+const limpoPub = x => { const o = { ...x }; META_PUB.forEach(k => delete o[k]); return o; };
+// o que os irmãos veem: a última versão publicada (as edições ficam guardadas até alguém publicar)
+const versaoPublica = x => x.publicado ? { ...x.publicado, id: x.id } : (x.rascunho ? null : x);
 const rascData = data => PROG.some(c => (RAW[c] || D[c] || []).some(x => x.data === data && x.rascunho));
 function visibilidadeProg() {
-  if (!PROG.every(c => RAW[c])) return; const ed = editaProg();
-  D.vmc = ed ? RAW.vmc : RAW.vmc.filter(x => !x.rascunho);
-  D.fds = ed ? RAW.fds : RAW.fds.filter(x => !x.rascunho);
-  D.designacoes = ed ? RAW.designacoes : RAW.designacoes.filter(x => !rascData(x.data));
+  if (!PROG.every(c => RAW[c])) return;
+  for (const c of PROG) D[c] = editaCol(c) ? RAW[c] : RAW[c].map(versaoPublica).filter(Boolean);
 }
-const rascunhoDatas = () => [...new Set(PROG.flatMap(c => (RAW[c] || []).filter(x => x.rascunho && x.data >= today()).map(x => x.data)))].sort();
-function painelPublicar() {
-  if (!editaProg()) return ''; const datas = rascunhoDatas(); if (!datas.length) return '';
-  const eds = D.publicadores.filter(p => editaProg(p)), vistos = (cfg().revisao || {}).ids || [];
-  const ok = eds.filter(p => vistos.includes(p.id)), falta = eds.filter(p => !vistos.includes(p.id)), eu = vistos.includes(S.me);
-  return `<div class="card" style="background:#fff6d6;margin-bottom:12px"><h3 style="margin:0 0 6px">📝 Rascunho: ainda não publicado</h3>
-    <p class="small" style="margin:0 0 6px">Só quem cuida das designações vê ${datas.length === 1 ? 'esta reunião' : `estas ${datas.length} reuniões`}: <b>${datas.map(fmtShort).join(', ')}</b>. Confiram tudo antes. Quando publicar, todos passam a ver e os designados recebem as notificações.</p>
-    <p class="small" style="margin:0 0 10px">✓ Revisaram: <b>${ok.map(p => esc(curto(p.nome))).join(', ') || 'ninguém ainda'}</b>${falta.length ? `<br>Faltam revisar: ${falta.map(p => esc(curto(p.nome))).join(', ')}` : ''}</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap">${eu ? '<span class="pill">✓ Você já revisou</span>' : '<button class="btn sm sec2" data-act="revisei">✓ Revisei tudo</button>'}<button class="btn sm" data-act="publicarProg">📢 Publicar${falta.length ? ' mesmo assim' : ''}</button></div></div>`;
+const GRUPOS_PUB = { partes: { cols: ['vmc', 'fds'], t: 'Designações das reuniões', d: 'partes da Vida e Ministério e do fim de semana' }, mec: { cols: ['designacoes'], t: 'Designações mecânicas', d: 'áudio e vídeo, indicador, segurança e microfones' } };
+const pendentes = g => GRUPOS_PUB[g].cols.flatMap(c => (RAW[c] || []).filter(x => (x.rascunho || x.pendente) && x.data >= today()));
+function painelPublicar(so) {
+  const out = Object.keys(GRUPOS_PUB).filter(g => !so || g === so).map(g => {
+    const G = GRUPOS_PUB[g]; if (!G.cols.some(c => editaCol(c))) return ''; const ps = pendentes(g); if (!ps.length) return '';
+    const datas = [...new Set(ps.map(x => x.data))].sort();
+    return `<div class="card" style="background:#fff6d6;margin-bottom:12px"><h3 style="margin:0 0 6px">📝 ${G.t}: não publicadas</h3>
+      <p class="small" style="margin:0 0 10px">Há mudanças em <b>${datas.map(fmtShort).join(', ')}</b> (${G.d}). Elas ficam salvas e só quem edita vê. Os irmãos continuam vendo a versão publicada até alguém tocar em Publicar; aí recebem as notificações.</p>
+      <button class="btn sm" data-act="publicarProg" data-id="${g}">📢 Publicar ${g === 'mec' ? 'designações mecânicas' : 'designações das reuniões'}</button></div>`; }).join('');
+  return out;
 }
-const avisoRasc = x => x.rascunho ? '<div class="banner" style="background:#fff6d6;color:#0d0d0d;border:2px solid #0d0d0d">📝 <b>Rascunho:</b> só quem cuida das designações vê esta reunião. Publique em Programas quando estiver tudo certo.</div>' : '';
 const isSup = p => !isSupremo(p) && (cargosDe(p).includes('superintendente') || fnDe(p).includes('ver.tudo'));
 // ver (sem editar): ancião e superintendente veem tudo; os demais veem o que podem editar
 const VER_EXTRA = { territorios: ['dirigente', 'territorios', 'admin'] };
@@ -546,7 +551,7 @@ function meetingList(col, n) {
   const all = D[col].filter(x => x.data >= today()).sort((a, b) => a.data.localeCompare(b.data));
   const open = S.open[col], items = open ? all : all.slice(0, n);
   return items.map(x => { const ev = eventoSemana(x.data);
-    return `<button class="link-row" data-go="${col}Det" data-p="${esc(x.id)}" data-from="programas"><span class="sp"><b class="reg">${fmtLong(x.data)}</b>${x.rascunho ? ' <span class="pill warn">Rascunho</span>' : ''}${ev ? `<small>${esc(ev.titulo)}</small>` : ''}</span><span class="chev round">${IC.chev}</span></button>`; }).join('')
+    return `<button class="link-row" data-go="${col}Det" data-p="${esc(x.id)}" data-from="programas"><span class="sp"><b class="reg">${fmtLong(x.data)}</b>${x.rascunho ? ' <span class="pill warn">Não publicada</span>' : x.pendente ? ' <span class="pill warn">Alterada</span>' : ''}${ev ? `<small>${esc(ev.titulo)}</small>` : ''}</span><span class="chev round">${IC.chev}</span></button>`; }).join('')
     + (all.length > n ? `<button class="more" data-act="toggleOpen" data-id="${col}">${open ? 'Mostrar menos' : 'Mostrar mais'} ${IC.down}</button>` : '')
     + (all.length ? '' : '<div class="muted">Nenhuma programação cadastrada.</div>')
     + (can(col) ? `<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm sec2" data-act="new_${col}">+ Adicionar</button>${col === 'vmc' ? '<button class="btn sm" data-act="importar">⤓ Importar apostila</button>' : '<button class="btn sm" data-act="importarFds">⤓ Importar PDF de discursos</button>'}${isSup(meP()) ? '' : `<button class="btn sm" data-act="autoTudo" data-id="${col}">⚡ ${col === 'vmc' ? 'Preencher designações' : 'Designações mecânicas'}</button>`}</div>${isSup(meP()) ? '' : `<p class="small muted" style="margin:6px 2px 0">⚡ preenche só os campos vazios das próximas reuniões${col === 'vmc' ? ' (partes e designações mecânicas)' : ''}, seguindo as regras e o rodízio.</p>`}` : '');
@@ -758,7 +763,7 @@ const avisoMec = data => { if (!can('designacoes')) return ''; const c = conflit
   return `<div class="banner" style="background:#ffe600;color:#0d0d0d;border:2px solid #0d0d0d;margin:8px 0"><b>⚠ Conflito:</b> ${c.map(x => `${esc(curto(x.n))} (${x.rot}) ${x.por}`).join('; ')}. <button class="btn sm" style="margin-top:8px" data-act="corrigeMec" data-id="${esc(data)}">Trocar automaticamente</button></div>`; };
 VIEWS.designacoes = () => {
   const items = D.designacoes.filter(x => (x.data || '') >= today()).sort((a, b) => a.data.localeCompare(b.data));
-  return (items.length ? items.map(x => `<div class="card"><div class="row">${dateBox(x.data)}<div class="sp"><h3>${fmtLong(x.data)}</h3></div>${adminBtns('designacoes', x.id)}</div>${avisoMec(x.data)}
+  return painelPublicar('mec') + (items.length ? items.map(x => `<div class="card"><div class="row">${dateBox(x.data)}<div class="sp"><h3>${fmtLong(x.data)}</h3></div>${adminBtns('designacoes', x.id)}</div>${avisoRasc(x)}${avisoMec(x.data)}
     <div class="list" style="margin-top:8px">
       ${mecLinhas(x).map(([k, v]) => `<div class="it"><div class="k">${k}</div><div class="v">${nomesDe(v).map(nameTag).join(', ')}</div></div>`).join('')}
       <div class="it"><div class="k">Limpeza</div><div class="v">${esc(limpezaDe(x.data) || '—')}</div></div></div></div>`).join('') : '<div class="empty">Nenhuma designação cadastrada.</div>') + fab('new_designacoes');
@@ -1312,7 +1317,6 @@ function openForm(col, item) {
       if (tinha !== tem && !isSupremo(meP())) return toast('Só o admin supremo pode dar ou tirar o cargo de Administrador'); }
     if (col === 'publicadores' && item && isAdm(item) && !isAdm(o) && D.publicadores.filter(isAdm).length <= 1) return toast('Precisa existir pelo menos um administrador');
     if (!can(permOf(col))) return toast('Sem permissão');
-    if (PROG.includes(col) && !item && (col !== 'designacoes' || !D.designacoes.some(d => d.data === o.data))) o.rascunho = true;
     if (['vmc', 'fds', 'designacoes', 'carrinho', 'saidasAlt'].includes(col) && !o.data) return toast('Informe a data');
     if (col === 'anuncios') { if (!o.ate) o.ate = o.tipo === 'Evento' && o.data ? o.data : addDays(today(), 14); if (o.tipo === 'Evento' && o.data && o.ate < o.data) o.ate = o.data; }
     if (col === 'saidasAlt') { if (o.data < today()) return toast('Escolha hoje ou uma data futura'); if (!o.saida) { o.tipo = 'Extra'; if (!o.hora || !o.local) return toast('Saída extra precisa de horário e local'); }
@@ -1544,7 +1548,6 @@ function abrirImportarFds() {
         for (const g of sel) { const ex = D.fds.find(x => x.data >= monday(g.data) && x.data <= addDays(monday(g.data), 6));
           const o = { ...(ex || {}), data: ex ? ex.data : g.data }; delete o.id;
           R.map.forEach((k, i) => { if (k && g.vals[i]) o[k] = g.vals[i]; });
-          if (!ex) o.rascunho = true;
           await store.put('fds', ex && ex.id, o); ex ? a++ : n++; }
         closeModal(); toast(`${n} nova(s), ${a} atualizada(s)`); };
     };
@@ -1680,7 +1683,6 @@ async function aplicarSemanas(weeks) {
     const c = w.canticos;
     const keep = (prev, num) => prev && num && prev.match(/\d+/) && prev.match(/\d+/)[0] === num ? prev : (num ? 'Cântico ' + num : prev || '');
     const o = { ...(ex || {}), data: ex ? ex.data : data, leitura: w.leitura || (ex && ex.leitura) || '', canticoIni: keep(ex && ex.canticoIni, c[0]), canticoMeio: keep(ex && ex.canticoMeio, c[1]), canticoFim: keep(ex && ex.canticoFim, c.length >= 3 ? c[c.length - 1] : ''), partes, importado: today() };
-    if (!ex) o.rascunho = true;
     delete o.id; await store.put('vmc', ex && ex.id, o); ex ? atual++ : novos++;
   }
   return [novos, atual];
@@ -1739,16 +1741,13 @@ const ACTIONS = {
   ebMais: m => ACTIONS._eb(m, 1), ebMenos: m => ACTIONS._eb(m, -1),
   _eb: async (m, d) => { const n = Math.max(0, ebDe(m) + d); await store.put('estudos', `${m}_${S.me}`, { mes: m, pub: S.me, estudos: n });
     const r = D.relatorios.find(x => x.id === `${m}_${S.me}`); if (r && !isPioneer(meP())) await store.put('relatorios', r.id, { ...r, estudos: n }); },
-  revisei: async () => { const r = (cfg().revisao || {}).ids || []; if (r.includes(S.me)) return; const c0 = { ...cfg(), revisao: { ids: [...r, S.me] } }; delete c0.id; await store.put('config', 'app', c0); toast('Marcado como revisado'); },
-  publicarProg: async (_, b) => {
-    if (!editaProg()) return toast('Sem permissão');
-    const eds = D.publicadores.filter(p => editaProg(p)), vistos = (cfg().revisao || {}).ids || [];
-    if (eds.some(p => !vistos.includes(p.id)) && !confirmInline(b)) return;
+  publicarProg: async g => {
+    const G = GRUPOS_PUB[g]; if (!G || !G.cols.some(c => editaCol(c))) return toast('Sem permissão');
     window.__publicando = true; let n = 0;
-    try { for (const c of PROG) for (const x of (RAW[c] || []).filter(y => y.rascunho)) { const o = { ...x, rascunho: false, publicadoEm: today(), publicadoPor: myName() }; delete o.id; await store.put(c, x.id, o); n++; }
-      const c0 = { ...cfg(), revisao: { ids: [] } }; delete c0.id; await store.put('config', 'app', c0); }
+    try { for (const c of G.cols) { if (!editaCol(c)) continue; for (const x of (RAW[c] || []).filter(y => y.rascunho || y.pendente)) {
+      const o = { ...x, publicado: limpoPub(x), publicadoEm: today(), publicadoPor: myName() }; delete o.id; delete o.rascunho; delete o.pendente; await store.put(c, x.id, o); n++; } } }
     finally { window.__publicando = false; }
-    toast(n ? 'Publicado! Agora todos veem.' : 'Nada para publicar');
+    toast(n ? `${G.t} publicadas! Agora todos veem.` : 'Nada para publicar');
   },
   corrigeMec: async data => { const n = await autoMec(data); toast(n ? 'Conflito corrigido' : 'Não achei ninguém livre para trocar'); },
   desfazCampo: async (m, b) => { if (!confirmInline(b)) return; await store.del('relatorios', `${m}_${S.me}`); toast('Desfeito'); },
@@ -1805,8 +1804,15 @@ async function start() {
   if (store.demo) seedDemo();
   // padrão: sempre que uma programação ou designação muda, quem tem parte na reunião sai da designação mecânica e entra outro irmão livre
   { const put0 = store.put.bind(store); let tm = null, rodando = false;
-    store.put = async (col, id, obj) => { const r = await put0(col, id, obj);
-      if (PROG.includes(col) && !window.__publicando && obj && (obj.rascunho || rascData(obj.data)) && ((cfg().revisao || {}).ids || []).length) { const c0 = { ...cfg(), revisao: { ids: [] } }; delete c0.id; put0('config', 'app', c0); } if (['vmc', 'fds', 'designacoes'].includes(col) && !rodando) { clearTimeout(tm); tm = setTimeout(resolverConflitos, 1500); } return r; };
+    store.put = async (col, id, obj) => {
+      if (PROG.includes(col) && obj && !window.__publicando) {
+        const ant = id && (RAW[col] || []).find(x => x.id === id); obj = { ...obj };
+        if (!ant) { if (!obj.publicado) obj.rascunho = true; }
+        else { if (!ant.publicado && !ant.rascunho) obj.publicado = limpoPub(ant); else if (ant.publicado && !obj.publicado) obj.publicado = ant.publicado;
+          if (!ant.rascunho) obj.pendente = true; }
+      }
+      const r = await put0(col, id, obj);
+      if (['vmc', 'fds', 'designacoes'].includes(col) && !rodando) { clearTimeout(tm); tm = setTimeout(resolverConflitos, 1500); } return r; };
     window.resolverConflitos = resolverConflitos;
     async function resolverConflitos() { if (rodando || !meP() || !can('designacoes')) return; rodando = true;
       try { let n = 0; for (const d of D.designacoes.filter(x => x.data >= today()).map(x => x.data)) if (conflitosMec(d).length) n += await autoMec(d) || 0; if (n) toast(`Conflito nas designações mecânicas corrigido automaticamente (${n})`); }
