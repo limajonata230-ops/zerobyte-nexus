@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.8';
+const VERSAO = '1.19.9';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -579,7 +579,7 @@ VIEWS.vmcDet = () => {
       ${line(hm(rows.final), esc(x.canticoFim || 'Cântico'), `<small>Oração final</small> ${nameTag(x.oracaoFim)}`)}
     </div>
     ${(() => { const mec = D.designacoes.find(d => d.data === x.data), L = mecLinhas(mec), lp = limpezaDe(x.data);
-      return `<div class="sbar" style="--c:#0d0d0d;margin-top:14px">DESIGNAÇÕES MECÂNICAS</div><div class="kvs">${L.length ? L.map(([k, v]) => `<div class="kv"><b>${k}</b><span>${nomesDe(v).map(nameTag).join(', ')}</span></div>`).join('') : '<span class="muted">Nenhum</span>'}</div>
+      return `<div class="sbar" style="--c:#0d0d0d;margin-top:14px">DESIGNAÇÕES MECÂNICAS</div>${avisoMec(x.data)}<div class="kvs">${L.length ? L.map(([k, v]) => `<div class="kv"><b>${k}</b><span>${nomesDe(v).map(nameTag).join(', ')}</span></div>`).join('') : '<span class="muted">Nenhum</span>'}</div>
       <div class="sbar" style="--c:#2b6f76">LIMPEZA E CUIDADOS COM O JARDIM</div><div class="kvs">${lp ? `<div class="kv"><b>Grupo da semana</b><span>${esc(lp)}</span></div>` : '<span class="muted">Nenhum</span>'}</div>`; })()}
     <button class="btn block" style="margin-top:14px" data-act="imgVmc" data-id="${esc(x.id)}">🖼️ Baixar imagem da programação</button>`;
 };
@@ -595,7 +595,7 @@ VIEWS.fdsDet = () => {
     <div class="kvs">${kv('Título', esc(x.tema || '—') + (x.numero ? ` (${esc(x.numero)})` : ''))}${kv('Orador', esc(x.orador || '—'))}${kv('Congregação', esc(x.congregacao || '—'))}</div>
     <div class="sbar" style="--c:#4f68b5">TAREFAS DE FIM DE SEMANA</div>
     <div class="kvs">${kv('Presidente', nameTag(x.presidente))}${kv('Leitor de A Sentinela', nameTag(x.leitor))}</div>
-    <div class="sbar" style="--c:#0d0d0d">DESIGNAÇÕES MECÂNICAS</div>
+    <div class="sbar" style="--c:#0d0d0d">DESIGNAÇÕES MECÂNICAS</div>${avisoMec(x.data)}
     <div class="kvs">${mecLinhas(mec).length ? mecLinhas(mec).map(([k, v]) => kv(k, nomesDe(v).map(nameTag).join(', '))).join('') : '<span class="muted">Nenhum</span>'}</div>
     <div class="sbar" style="--c:#2b6f76">LIMPEZA E CUIDADOS COM O JARDIM</div>
     <div class="kvs">${limpezaDe(x.data) ? kv('Grupo da semana', esc(limpezaDe(x.data))) : '<span class="muted">Nenhum</span>'}</div>`;
@@ -696,8 +696,20 @@ function ocupadosEm(data) {
   const v = D.vmc.find(x => x.data === data), f = D.fds.find(x => x.data === data);
   return new Set([...(v ? [v.presidente, v.oracaoIni, v.oracaoFim, ...(v.partes || []).flatMap(p => [p.n, p.n2])] : []), ...(f ? [f.presidente, f.leitor, f.orador] : [])].filter(Boolean).flatMap(nomesDe));
 }
+// mecânicas que batem com outra parte da mesma reunião (ou repetidas entre si)
+const CAMPOS_MEC = [['mesa1', 'Mesa 01'], ['mesa2', 'Mesa 02'], ['indicador', 'Indicador'], ['seguranca', 'Segurança'], ['volantes', 'Microfones']];
+function conflitosMec(data, o = D.designacoes.find(d => d.data === data)) {
+  if (!o) return []; const occ = [...ocupadosEm(data)], vistos = [], out = [];
+  for (const [k, rot] of CAMPOS_MEC) for (const n of nomesDe(o[k])) {
+    if (occ.some(x => mesmaPessoa(x, n))) out.push({ k, rot, n, por: 'já tem parte na reunião' });
+    else if (vistos.some(x => mesmaPessoa(x, n))) out.push({ k, rot, n, por: 'está em duas funções' });
+    vistos.push(n);
+  }
+  return out;
+}
 async function autoMec(data) {
   const ex = D.designacoes.find(d => d.data === data), o = { ...(ex || {}), data };
+  for (const c of conflitosMec(data, o)) o[c.k] = c.k === 'volantes' ? nomesDe(o.volantes).filter(n => !mesmaPessoa(n, c.n)).join(', ') : '';
   const usados = ocupadosEm(data); [o.mesa1, o.mesa2, o.indicador, o.seguranca, ...nomesDe(o.volantes)].filter(Boolean).forEach(n => usados.add(n));
   const aptos = cfg().mesaAptos || MESA_APTOS, marcar = [];
   const pega = (cat, f) => { const p = escolher(cat, usados, f, data); if (p) { usados.add(p.nome); marcar.push([p, cat]); } return p ? p.nome : ''; };
@@ -720,9 +732,11 @@ async function autoTudo(col) {
   toast(n ? `${n} designações preenchidas em ${datas.length} reuniões` : 'Tudo já estava preenchido');
 }
 const busyToast = t => toast(t);
+const avisoMec = data => { if (!can('designacoes')) return ''; const c = conflitosMec(data); if (!c.length) return '';
+  return `<div class="banner" style="background:#ffe600;color:#0d0d0d;border:2px solid #0d0d0d;margin:8px 0"><b>⚠ Conflito:</b> ${c.map(x => `${esc(curto(x.n))} (${x.rot}) ${x.por}`).join('; ')}. <button class="btn sm" style="margin-top:8px" data-act="corrigeMec" data-id="${esc(data)}">Trocar automaticamente</button></div>`; };
 VIEWS.designacoes = () => {
   const items = D.designacoes.filter(x => (x.data || '') >= today()).sort((a, b) => a.data.localeCompare(b.data));
-  return (items.length ? items.map(x => `<div class="card"><div class="row">${dateBox(x.data)}<div class="sp"><h3>${fmtLong(x.data)}</h3></div>${adminBtns('designacoes', x.id)}</div>
+  return (items.length ? items.map(x => `<div class="card"><div class="row">${dateBox(x.data)}<div class="sp"><h3>${fmtLong(x.data)}</h3></div>${adminBtns('designacoes', x.id)}</div>${avisoMec(x.data)}
     <div class="list" style="margin-top:8px">
       ${mecLinhas(x).map(([k, v]) => `<div class="it"><div class="k">${k}</div><div class="v">${nomesDe(v).map(nameTag).join(', ')}</div></div>`).join('')}
       <div class="it"><div class="k">Limpeza</div><div class="v">${esc(limpezaDe(x.data) || '—')}</div></div></div></div>`).join('') : '<div class="empty">Nenhuma designação cadastrada.</div>') + fab('new_designacoes');
@@ -776,7 +790,7 @@ function escolher(cat, usados, filtro = () => true, data = '') {
   const chave = id => { const x = histDe(id);
     if (g === 'mesa') return [String(x.n_mesa || 0).padStart(4, '0'), x.g_mesa || ''].join('|'); // áudio e vídeo: todos os aptos revezam por igual
     return [naSemana(x), x['g_' + g] || x[cat] || '', String(x['n_' + g] || 0).padStart(4, '0'), x.ultima || ''].join('|'); };
-  const c = D.publicadores.filter(p => podeParte(p) && REGRA[cat](p) && filtro(p) && !usados.has(p.nome) && !usados.has(curto(p.nome)));
+  const c = D.publicadores.filter(p => podeParte(p) && REGRA[cat](p) && filtro(p) && !usados.has(p.nome) && ![...usados].some(u => mesmaPessoa(u, p.nome)));
   if (!c.length) return null;
   c.sort((a, b) => chave(a.id).localeCompare(chave(b.id)));
   const menor = chave(c[0].id), empate = c.filter(p => chave(p.id) === menor);
@@ -793,7 +807,8 @@ async function autoVmc(id, quieto) {
   const x = D.vmc.find(v => v.id === id); if (!x) return;
   const semSexo = D.publicadores.filter(p => p.designar !== 'Não' && !p.sexo && !p.supremo).length;
   if (D.publicadores.filter(podeParte).length < 6) return toast('Marque "Irmão ou irmã" no cadastro dos publicadores antes');
-  const usados = new Set([x.presidente, x.oracaoIni, x.oracaoFim, ...(x.partes || []).flatMap(p => [p.n, p.n2])].filter(Boolean));
+  const mecD = D.designacoes.find(d => d.data === x.data) || {};
+  const usados = new Set([x.presidente, x.oracaoIni, x.oracaoFim, ...(x.partes || []).flatMap(p => [p.n, p.n2]), ...CAMPOS_MEC.flatMap(([k]) => nomesDe(mecD[k]))].filter(Boolean));
   const marcar = []; const pega = (cat, f) => { const p = escolher(cat, usados, f); if (p) { usados.add(p.nome); marcar.push([p, cat]); } return p ? p.nome : ''; };
   const o = { ...x, partes: (x.partes || []).map(p => ({ ...p })) };
   if (!o.presidente) o.presidente = pega('presidente');
@@ -1699,6 +1714,7 @@ const ACTIONS = {
   ebMais: m => ACTIONS._eb(m, 1), ebMenos: m => ACTIONS._eb(m, -1),
   _eb: async (m, d) => { const n = Math.max(0, ebDe(m) + d); await store.put('estudos', `${m}_${S.me}`, { mes: m, pub: S.me, estudos: n });
     const r = D.relatorios.find(x => x.id === `${m}_${S.me}`); if (r && !isPioneer(meP())) await store.put('relatorios', r.id, { ...r, estudos: n }); },
+  corrigeMec: async data => { const n = await autoMec(data); toast(n ? 'Conflito corrigido' : 'Não achei ninguém livre para trocar'); },
   desfazCampo: async (m, b) => { if (!confirmInline(b)) return; await store.del('relatorios', `${m}_${S.me}`); toast('Desfeito'); },
   addAtiv: () => ask('Adicionar atividade', `<div class="f"><label>Data</label><input id="av_d" type="date" value="${today()}" max="${today()}"></div>
       <div class="grid2"><div class="f"><label>Horas</label><input id="av_h" type="number" min="0" inputmode="numeric" value="1"></div><div class="f"><label>Minutos</label><select id="av_m">${[0, 15, 30, 45].map(x => `<option>${x}</option>`).join('')}</select></div></div>
