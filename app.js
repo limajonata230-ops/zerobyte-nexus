@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.19.9';
+const VERSAO = '1.20.0';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -1767,11 +1767,18 @@ async function start() {
   $('#app').innerHTML = '<div class="empty" style="margin:40vh 20px 0">Carregando…</div>';
   try { store = await initStore(); } catch (e) { console.error(e); store = new LocalStore(); toast('Sem conexão com o banco; usando dados locais'); }
   if (store.demo) seedDemo();
+  // padrão: sempre que uma programação ou designação muda, quem tem parte na reunião sai da designação mecânica e entra outro irmão livre
+  { const put0 = store.put.bind(store); let tm = null, rodando = false;
+    store.put = async (col, id, obj) => { const r = await put0(col, id, obj); if (['vmc', 'fds', 'designacoes'].includes(col) && !rodando) { clearTimeout(tm); tm = setTimeout(resolverConflitos, 1500); } return r; };
+    window.resolverConflitos = resolverConflitos;
+    async function resolverConflitos() { if (rodando || !meP() || !can('designacoes')) return; rodando = true;
+      try { let n = 0; for (const d of D.designacoes.filter(x => x.data >= today()).map(x => x.data)) if (conflitosMec(d).length) n += await autoMec(d) || 0; if (n) toast(`Conflito nas designações mecânicas corrigido automaticamente (${n})`); }
+      finally { rodando = false; } } }
   let pending = COLS.length, t;
   const seen = {};
   COLS.forEach(c => store.sub(c, items => {
     D[c] = items;
-    if (!seen[c]) { seen[c] = 1; pending--; if (pending > 0) return; setTimeout(() => meP() && limpeza(), 500); }
+    if (!seen[c]) { seen[c] = 1; pending--; if (pending > 0) return; setTimeout(() => { if (meP()) { limpeza(); window.resolverConflitos && window.resolverConflitos(); } }, 500); }
     if ($('#modal').classList.contains('hidden')) {
       const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
       if (typing) return;
