@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.21.1';
+const VERSAO = '1.21.2';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -368,7 +368,8 @@ function bindPushGate() {
 }
 
 // ================= render =================
-function render() {
+function render() { try { render0(); } catch (e) { console.error(e); window.__travou ? window.__travou(e && (e.message + ' ' + (e.stack || '').split('\n')[1])) : 0; } }
+function render0() {
   const app = $('#app');
   if (!meP()) { app.innerHTML = loginHTML(); bindLogin(); return; }
   const ps = pushState(); if (ps !== 'ok' && ps !== 'off') { app.innerHTML = pushGateHTML(ps); bindPushGate(); return; }
@@ -1800,6 +1801,13 @@ Object.keys(FORMS).forEach(c => {
 // ================= início =================
 async function start() {
   $('#app').innerHTML = '<div class="empty" style="margin:40vh 20px 0">Carregando…</div>';
+  // se travar no carregamento, mostra o motivo e um botão para recarregar limpando o cache
+  const travou = msg => { const a = $('#app'); if (!a || !/Carregando…/.test(a.innerText) && !msg) return;
+    a.innerHTML = `<div class="empty" style="margin:30vh 20px 0">${msg ? 'Ocorreu um erro ao abrir o app.<br><small style="word-break:break-all">' + esc(String(msg).slice(0, 300)) + '</small>' : 'Está demorando para carregar.'}<br><br><button class="btn" id="cg_reload">Recarregar</button></div>`;
+    $('#cg_reload').onclick = async () => { try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) {} location.reload(); }; };
+  window.__travou = travou; setTimeout(() => travou(), 12000);
+  window.addEventListener('error', e => { if (/Carregando…/.test(($('#app') || {}).innerText || '')) travou(e.message + ' L' + e.lineno); });
+  window.addEventListener('unhandledrejection', e => { if (/Carregando…/.test(($('#app') || {}).innerText || '')) travou(String(e.reason && e.reason.message || e.reason)); });
   try { store = await initStore(); } catch (e) { console.error(e); store = new LocalStore(); toast('Sem conexão com o banco; usando dados locais'); }
   if (store.demo) seedDemo();
   // padrão: sempre que uma programação ou designação muda, quem tem parte na reunião sai da designação mecânica e entra outro irmão livre
@@ -1820,7 +1828,7 @@ async function start() {
   let pending = COLS.length, t;
   const seen = {};
   COLS.forEach(c => store.sub(c, items => {
-    D[c] = items; if (PROG.includes(c)) RAW[c] = items; if (PROG.includes(c) || c === 'publicadores') visibilidadeProg();
+    D[c] = items; if (PROG.includes(c)) RAW[c] = items; try { if (PROG.includes(c) || c === 'publicadores') visibilidadeProg(); } catch (e) { console.error(e); }
     if (!seen[c]) { seen[c] = 1; pending--; if (pending > 0) return; setTimeout(() => { if (meP()) { limpeza(); window.resolverConflitos && window.resolverConflitos(); } }, 500); }
     if ($('#modal').classList.contains('hidden')) {
       const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
