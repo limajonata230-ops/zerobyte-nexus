@@ -20,6 +20,9 @@ const nomes = v => String(v || '').split(/[,/;&]| e /).map(x => x.trim()).filter
 const lista = async c => (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));
 
 const [pubs, tokens, vmc, fds, desig, carr, saidas, saidasAlt] = await Promise.all(['publicadores', 'pushTokens', 'vmc', 'fds', 'designacoes', 'carrinho', 'saidas', 'saidasAlt'].map(lista));
+// rascunhos (ainda não publicados) não geram aviso
+const rascD = new Set([...vmc, ...fds, ...desig].filter(x => x.rascunho).map(x => x.data));
+for (const arr of [vmc, fds, desig]) for (let i = arr.length - 1; i >= 0; i--) if (rascD.has(arr[i].data)) arr.splice(i, 1);
 const porNome = new Map(pubs.map(p => [norm(p.nome), p]));
 const avisos = new Map(); // pubId -> [linhas]
 const add = (nome, linha) => { const p = porNome.get(norm(nome)); if (!p) return; if (!avisos.has(p.id)) avisos.set(p.id, []); const l = avisos.get(p.id); if (!l.includes(linha)) l.push(linha); };

@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.20.0';
+const VERSAO = '1.21.0';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -128,6 +128,28 @@ const participaCarrinho = (p = meP()) => !!p && (isSupremo(p) || isElder(p) || [
 const verCarrinho = (p = meP()) => participaCarrinho(p) || isSup(p);
 const can = k => { const p = meP(); if (!p) return false; if (isSupremo(p)) return true; if (ADMIN_ONLY.includes(k)) return isAdm(p); if (isElder(p)) return true; return (PERM[k] || []).some(c => cargosDe(p).includes(c)) || fnDe(p).includes(k); };
 const isAdmin = () => isElder(meP());
+// ---------- rascunho e publicação das programações ----------
+const canP = (p, k) => { if (!p) return false; if (isSupremo(p)) return true; if (ADMIN_ONLY.includes(k)) return isAdm(p); if (isElder(p)) return true; return (PERM[k] || []).some(c => cargosDe(p).includes(c)) || fnDe(p).includes(k); };
+const editaProg = (p = meP()) => !!p && !isSup(p) && ['vmc', 'fds', 'designacoes'].some(k => canP(p, k));
+const PROG = ['vmc', 'fds', 'designacoes'], RAW = {};
+const rascData = data => PROG.some(c => (RAW[c] || D[c] || []).some(x => x.data === data && x.rascunho));
+function visibilidadeProg() {
+  if (!PROG.every(c => RAW[c])) return; const ed = editaProg();
+  D.vmc = ed ? RAW.vmc : RAW.vmc.filter(x => !x.rascunho);
+  D.fds = ed ? RAW.fds : RAW.fds.filter(x => !x.rascunho);
+  D.designacoes = ed ? RAW.designacoes : RAW.designacoes.filter(x => !rascData(x.data));
+}
+const rascunhoDatas = () => [...new Set(PROG.flatMap(c => (RAW[c] || []).filter(x => x.rascunho && x.data >= today()).map(x => x.data)))].sort();
+function painelPublicar() {
+  if (!editaProg()) return ''; const datas = rascunhoDatas(); if (!datas.length) return '';
+  const eds = D.publicadores.filter(p => editaProg(p)), vistos = (cfg().revisao || {}).ids || [];
+  const ok = eds.filter(p => vistos.includes(p.id)), falta = eds.filter(p => !vistos.includes(p.id)), eu = vistos.includes(S.me);
+  return `<div class="card" style="background:#fff6d6;margin-bottom:12px"><h3 style="margin:0 0 6px">📝 Rascunho: ainda não publicado</h3>
+    <p class="small" style="margin:0 0 6px">Só quem cuida das designações vê ${datas.length === 1 ? 'esta reunião' : `estas ${datas.length} reuniões`}: <b>${datas.map(fmtShort).join(', ')}</b>. Confiram tudo antes. Quando publicar, todos passam a ver e os designados recebem as notificações.</p>
+    <p class="small" style="margin:0 0 10px">✓ Revisaram: <b>${ok.map(p => esc(curto(p.nome))).join(', ') || 'ninguém ainda'}</b>${falta.length ? `<br>Faltam revisar: ${falta.map(p => esc(curto(p.nome))).join(', ')}` : ''}</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${eu ? '<span class="pill">✓ Você já revisou</span>' : '<button class="btn sm sec2" data-act="revisei">✓ Revisei tudo</button>'}<button class="btn sm" data-act="publicarProg">📢 Publicar${falta.length ? ' mesmo assim' : ''}</button></div></div>`;
+}
+const avisoRasc = x => x.rascunho ? '<div class="banner" style="background:#fff6d6;color:#0d0d0d;border:2px solid #0d0d0d">📝 <b>Rascunho:</b> só quem cuida das designações vê esta reunião. Publique em Programas quando estiver tudo certo.</div>' : '';
 const isSup = p => !isSupremo(p) && (cargosDe(p).includes('superintendente') || fnDe(p).includes('ver.tudo'));
 // ver (sem editar): ancião e superintendente veem tudo; os demais veem o que podem editar
 const VER_EXTRA = { territorios: ['dirigente', 'territorios', 'admin'] };
@@ -346,7 +368,7 @@ function render() {
   if (!meP()) { app.innerHTML = loginHTML(); bindLogin(); return; }
   const ps = pushState(); if (ps !== 'ok' && ps !== 'off') { app.innerHTML = pushGateHTML(ps); bindPushGate(); return; }
   if (ps === 'ok') setTimeout(renovarPush, 1500);
-  syncCargos(); TABS = tabsFor();
+  syncCargos(); visibilidadeProg(); TABS = tabsFor();
   if (!ROUTES[S.view] || ((S.view === 'territorios' || S.view === 'mapaGeral') && !ver('territorios')) || (S.view === 'carrinho' && !verCarrinho())) S.view = 'inicio';
   const [title, parent] = ROUTES[S.view];
   const tab = parent || S.view;
@@ -524,7 +546,7 @@ function meetingList(col, n) {
   const all = D[col].filter(x => x.data >= today()).sort((a, b) => a.data.localeCompare(b.data));
   const open = S.open[col], items = open ? all : all.slice(0, n);
   return items.map(x => { const ev = eventoSemana(x.data);
-    return `<button class="link-row" data-go="${col}Det" data-p="${esc(x.id)}" data-from="programas"><span class="sp"><b class="reg">${fmtLong(x.data)}</b>${ev ? `<small>${esc(ev.titulo)}</small>` : ''}</span><span class="chev round">${IC.chev}</span></button>`; }).join('')
+    return `<button class="link-row" data-go="${col}Det" data-p="${esc(x.id)}" data-from="programas"><span class="sp"><b class="reg">${fmtLong(x.data)}</b>${x.rascunho ? ' <span class="pill warn">Rascunho</span>' : ''}${ev ? `<small>${esc(ev.titulo)}</small>` : ''}</span><span class="chev round">${IC.chev}</span></button>`; }).join('')
     + (all.length > n ? `<button class="more" data-act="toggleOpen" data-id="${col}">${open ? 'Mostrar menos' : 'Mostrar mais'} ${IC.down}</button>` : '')
     + (all.length ? '' : '<div class="muted">Nenhuma programação cadastrada.</div>')
     + (can(col) ? `<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm sec2" data-act="new_${col}">+ Adicionar</button>${col === 'vmc' ? '<button class="btn sm" data-act="importar">⤓ Importar apostila</button>' : '<button class="btn sm" data-act="importarFds">⤓ Importar PDF de discursos</button>'}${isSup(meP()) ? '' : `<button class="btn sm" data-act="autoTudo" data-id="${col}">⚡ ${col === 'vmc' ? 'Preencher designações' : 'Designações mecânicas'}</button>`}</div>${isSup(meP()) ? '' : `<p class="small muted" style="margin:6px 2px 0">⚡ preenche só os campos vazios das próximas reuniões${col === 'vmc' ? ' (partes e designações mecânicas)' : ''}, seguindo as regras e o rodízio.</p>`}` : '');
@@ -532,7 +554,7 @@ function meetingList(col, n) {
 VIEWS.programas = () => {
   const carr = D.carrinho.filter(x => x.data >= today()).length;
   const prog = D.programas.filter(p => !p.data || p.data >= today());
-  return block('Reunião Vida e Ministério', meetingList('vmc', 3), 'sec-vmc') +
+  return painelPublicar() + block('Reunião Vida e Ministério', meetingList('vmc', 3), 'sec-vmc') +
     block('Reunião de fim de semana', meetingList('fds', 3), 'sec-fds') +
     block('Serviço de campo', (() => { const pr = proximasSaidas(7).slice(0, 3); return pr.length ? pr.map(s => `<div class="mini-row static"><b>${fmtShort(s.data)} ${esc(s.hora || '')}${s.alt ? ` · ${esc(s.extra ? 'extra' : s.alt.tipo.toLowerCase())}` : ''}</b><span>${s.alt && s.alt.tipo === 'Cancelada' ? '<s>' : ''}${esc(s.local || '')} · ${nameTag(s.dirigente)}${s.alt && s.alt.tipo === 'Cancelada' ? '</s>' : ''}</span></div>`).join('') + `<button class="more" data-go="campo">Ver todas ${IC.chev}</button>` : '<div class="muted">Nenhum</div>' + `<button class="more" data-go="campo">Ver saídas ${IC.chev}</button>`; })()) +
     (verCarrinho() ? block('Testemunho público', linkRow('carrinho', '🛒', 'Horários do carrinho', carr ? `${carr} horário(s) disponível(is)` : 'Nenhum horário marcado')) : '') +
@@ -568,7 +590,7 @@ VIEWS.vmcDet = () => {
       list.map(p => { n++; const ebc = /estudo b[ií]blico/i.test(p.t);
         const right = ebc ? `<span class="ebc2"><span><small>Dirigente</small> ${nameTag(p.n)}</span>${p.n2 ? `<span><small>Leitor</small> ${nameTag(p.n2)}</span>` : ''}</span>` : nameTag(p.n) + (p.n2 ? ' & ' + nameTag(p.n2) : '');
         return line(hm(out[p.i]), `${n}. ${esc(p.t)}${p.m ? ` (${esc(p.m)} min.)` : ''}`, right, S2.bg, S2.c); }).join(''); };
-  return `<div class="det-head"><b>${fmtLong(x.data)}</b><span>${esc(hm(toMin(x.hora || cfg().horaVmc || '19:30')))}</span>${adminBtns('vmc', x.id)}</div>
+  return `<div class="det-head"><b>${fmtLong(x.data)}</b><span>${esc(hm(toMin(x.hora || cfg().horaVmc || '19:30')))}</span>${adminBtns('vmc', x.id)}</div>${avisoRasc(x)}
     ${ev ? `<div class="banner">${esc(ev.titulo)}: ${esc(ev.texto || 'sem reunião na congregação nesta semana.')}</div>` : ''}
     <div class="prog">
       <div class="pbar">${fmt(x.data)}${x.leitura ? ' | ' + esc(x.leitura) : ''}</div>
@@ -589,7 +611,7 @@ VIEWS.fdsDet = () => {
   const x = D.fds.find(v => v.id === S.param); if (!x) return '<div class="empty">Programação não encontrada.</div>';
   const ev = eventoSemana(x.data), mec = D.designacoes.find(d => d.data === x.data);
   const kv = (k, v) => `<div class="kv"><b>${k}</b><span>${v}</span></div>`;
-  return `<div class="det-head"><b>${fmtLong(x.data)}</b><span>${esc(x.hora || cfg().horaFds || '19:00')}</span>${adminBtns('fds', x.id)}</div>
+  return `<div class="det-head"><b>${fmtLong(x.data)}</b><span>${esc(x.hora || cfg().horaFds || '19:00')}</span>${adminBtns('fds', x.id)}</div>${avisoRasc(x)}
     ${ev ? `<div class="banner">${esc(ev.titulo)}: ${esc(ev.texto || '')}</div>` : ''}
     <div class="sbar" style="--c:#1e3a99">DISCURSO PÚBLICO<button class="sbar-btn" data-act="copyFds" data-id="${esc(x.id)}" aria-label="Copiar">${IC.copy}</button></div>
     <div class="kvs">${kv('Título', esc(x.tema || '—') + (x.numero ? ` (${esc(x.numero)})` : ''))}${kv('Orador', esc(x.orador || '—'))}${kv('Congregação', esc(x.congregacao || '—'))}</div>
@@ -1290,6 +1312,7 @@ function openForm(col, item) {
       if (tinha !== tem && !isSupremo(meP())) return toast('Só o admin supremo pode dar ou tirar o cargo de Administrador'); }
     if (col === 'publicadores' && item && isAdm(item) && !isAdm(o) && D.publicadores.filter(isAdm).length <= 1) return toast('Precisa existir pelo menos um administrador');
     if (!can(permOf(col))) return toast('Sem permissão');
+    if (PROG.includes(col) && !item && (col !== 'designacoes' || !D.designacoes.some(d => d.data === o.data))) o.rascunho = true;
     if (['vmc', 'fds', 'designacoes', 'carrinho', 'saidasAlt'].includes(col) && !o.data) return toast('Informe a data');
     if (col === 'anuncios') { if (!o.ate) o.ate = o.tipo === 'Evento' && o.data ? o.data : addDays(today(), 14); if (o.tipo === 'Evento' && o.data && o.ate < o.data) o.ate = o.data; }
     if (col === 'saidasAlt') { if (o.data < today()) return toast('Escolha hoje ou uma data futura'); if (!o.saida) { o.tipo = 'Extra'; if (!o.hora || !o.local) return toast('Saída extra precisa de horário e local'); }
@@ -1521,6 +1544,7 @@ function abrirImportarFds() {
         for (const g of sel) { const ex = D.fds.find(x => x.data >= monday(g.data) && x.data <= addDays(monday(g.data), 6));
           const o = { ...(ex || {}), data: ex ? ex.data : g.data }; delete o.id;
           R.map.forEach((k, i) => { if (k && g.vals[i]) o[k] = g.vals[i]; });
+          if (!ex) o.rascunho = true;
           await store.put('fds', ex && ex.id, o); ex ? a++ : n++; }
         closeModal(); toast(`${n} nova(s), ${a} atualizada(s)`); };
     };
@@ -1656,6 +1680,7 @@ async function aplicarSemanas(weeks) {
     const c = w.canticos;
     const keep = (prev, num) => prev && num && prev.match(/\d+/) && prev.match(/\d+/)[0] === num ? prev : (num ? 'Cântico ' + num : prev || '');
     const o = { ...(ex || {}), data: ex ? ex.data : data, leitura: w.leitura || (ex && ex.leitura) || '', canticoIni: keep(ex && ex.canticoIni, c[0]), canticoMeio: keep(ex && ex.canticoMeio, c[1]), canticoFim: keep(ex && ex.canticoFim, c.length >= 3 ? c[c.length - 1] : ''), partes, importado: today() };
+    if (!ex) o.rascunho = true;
     delete o.id; await store.put('vmc', ex && ex.id, o); ex ? atual++ : novos++;
   }
   return [novos, atual];
@@ -1714,6 +1739,17 @@ const ACTIONS = {
   ebMais: m => ACTIONS._eb(m, 1), ebMenos: m => ACTIONS._eb(m, -1),
   _eb: async (m, d) => { const n = Math.max(0, ebDe(m) + d); await store.put('estudos', `${m}_${S.me}`, { mes: m, pub: S.me, estudos: n });
     const r = D.relatorios.find(x => x.id === `${m}_${S.me}`); if (r && !isPioneer(meP())) await store.put('relatorios', r.id, { ...r, estudos: n }); },
+  revisei: async () => { const r = (cfg().revisao || {}).ids || []; if (r.includes(S.me)) return; const c0 = { ...cfg(), revisao: { ids: [...r, S.me] } }; delete c0.id; await store.put('config', 'app', c0); toast('Marcado como revisado'); },
+  publicarProg: async (_, b) => {
+    if (!editaProg()) return toast('Sem permissão');
+    const eds = D.publicadores.filter(p => editaProg(p)), vistos = (cfg().revisao || {}).ids || [];
+    if (eds.some(p => !vistos.includes(p.id)) && !confirmInline(b)) return;
+    window.__publicando = true; let n = 0;
+    try { for (const c of PROG) for (const x of (RAW[c] || []).filter(y => y.rascunho)) { const o = { ...x, rascunho: false, publicadoEm: today(), publicadoPor: myName() }; delete o.id; await store.put(c, x.id, o); n++; }
+      const c0 = { ...cfg(), revisao: { ids: [] } }; delete c0.id; await store.put('config', 'app', c0); }
+    finally { window.__publicando = false; }
+    toast(n ? 'Publicado! Agora todos veem.' : 'Nada para publicar');
+  },
   corrigeMec: async data => { const n = await autoMec(data); toast(n ? 'Conflito corrigido' : 'Não achei ninguém livre para trocar'); },
   desfazCampo: async (m, b) => { if (!confirmInline(b)) return; await store.del('relatorios', `${m}_${S.me}`); toast('Desfeito'); },
   addAtiv: () => ask('Adicionar atividade', `<div class="f"><label>Data</label><input id="av_d" type="date" value="${today()}" max="${today()}"></div>
@@ -1769,7 +1805,8 @@ async function start() {
   if (store.demo) seedDemo();
   // padrão: sempre que uma programação ou designação muda, quem tem parte na reunião sai da designação mecânica e entra outro irmão livre
   { const put0 = store.put.bind(store); let tm = null, rodando = false;
-    store.put = async (col, id, obj) => { const r = await put0(col, id, obj); if (['vmc', 'fds', 'designacoes'].includes(col) && !rodando) { clearTimeout(tm); tm = setTimeout(resolverConflitos, 1500); } return r; };
+    store.put = async (col, id, obj) => { const r = await put0(col, id, obj);
+      if (PROG.includes(col) && !window.__publicando && obj && (obj.rascunho || rascData(obj.data)) && ((cfg().revisao || {}).ids || []).length) { const c0 = { ...cfg(), revisao: { ids: [] } }; delete c0.id; put0('config', 'app', c0); } if (['vmc', 'fds', 'designacoes'].includes(col) && !rodando) { clearTimeout(tm); tm = setTimeout(resolverConflitos, 1500); } return r; };
     window.resolverConflitos = resolverConflitos;
     async function resolverConflitos() { if (rodando || !meP() || !can('designacoes')) return; rodando = true;
       try { let n = 0; for (const d of D.designacoes.filter(x => x.data >= today()).map(x => x.data)) if (conflitosMec(d).length) n += await autoMec(d) || 0; if (n) toast(`Conflito nas designações mecânicas corrigido automaticamente (${n})`); }
@@ -1777,7 +1814,7 @@ async function start() {
   let pending = COLS.length, t;
   const seen = {};
   COLS.forEach(c => store.sub(c, items => {
-    D[c] = items;
+    D[c] = items; if (PROG.includes(c)) RAW[c] = items; if (PROG.includes(c) || c === 'publicadores') visibilidadeProg();
     if (!seen[c]) { seen[c] = 1; pending--; if (pending > 0) return; setTimeout(() => { if (meP()) { limpeza(); window.resolverConflitos && window.resolverConflitos(); } }, 500); }
     if ($('#modal').classList.contains('hidden')) {
       const typing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
