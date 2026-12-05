@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.21.4';
+const VERSAO = '1.21.5';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -147,7 +147,7 @@ function visibilidadeProg() {
 const avisoRasc = x => { if (!x) return ''; const st = 'background:#fff6d6;color:#0d0d0d;border:2px solid #0d0d0d';
   return x.rascunho ? `<div class="banner" style="${st}">📝 <b>Não publicada:</b> só quem edita as designações vê esta reunião.</div>`
     : x.pendente ? `<div class="banner" style="${st}">📝 <b>Alterada e não publicada:</b> os irmãos ainda veem a versão anterior. Publique em Programas.</div>` : ''; };
-const GRUPOS_PUB = { partes: { cols: ['vmc', 'fds'], t: 'Designações das reuniões', d: 'partes da Vida e Ministério e do fim de semana' }, mec: { cols: ['designacoes'], t: 'Designações mecânicas', d: 'áudio e vídeo, indicador, segurança e microfones' } };
+const GRUPOS_PUB = { partes: { cols: ['vmc', 'fds'], t: 'Partes das reuniões', d: 'partes da Vida e Ministério e do fim de semana' }, mec: { cols: ['designacoes'], t: 'Designações mecânicas', d: 'áudio e vídeo, indicador, segurança e microfones' } };
 const pendentes = g => GRUPOS_PUB[g].cols.flatMap(c => (RAW[c] || []).filter(x => (x.rascunho || x.pendente) && x.data >= today()));
 function painelPublicar(so) {
   const out = Object.keys(GRUPOS_PUB).filter(g => !so || g === so).map(g => {
@@ -155,7 +155,7 @@ function painelPublicar(so) {
     const datas = [...new Set(ps.map(x => x.data))].sort();
     return `<div class="card" style="background:#fff6d6;margin-bottom:12px"><h3 style="margin:0 0 6px">📝 ${G.t}: não publicadas</h3>
       <p class="small" style="margin:0 0 10px">Há mudanças em <b>${datas.map(fmtShort).join(', ')}</b> (${G.d}). Elas ficam salvas e só quem edita vê. Os irmãos continuam vendo a versão publicada até alguém tocar em Publicar; aí recebem as notificações.</p>
-      <button class="btn sm" data-act="publicarProg" data-id="${g}">📢 Publicar ${g === 'mec' ? 'designações mecânicas' : 'designações das reuniões'}</button></div>`; }).join('');
+      <button class="btn sm" data-act="publicarProg" data-id="${g}">📢 Publicar ${g === 'mec' ? 'mecânicas' : 'partes'}</button></div>`; }).join('');
   return out;
 }
 const isSup = p => !isSupremo(p) && (cargosDe(p).includes('superintendente') || fnDe(p).includes('ver.tudo'));
@@ -558,7 +558,9 @@ function meetingList(col, n) {
     return `<button class="link-row" data-go="${col}Det" data-p="${esc(x.id)}" data-from="programas"><span class="sp"><b class="reg">${fmtLong(x.data)}</b>${x.rascunho ? ' <span class="pill warn">Não publicada</span>' : x.pendente ? ' <span class="pill warn">Alterada</span>' : ''}${ev ? `<small>${esc(ev.titulo)}</small>` : ''}</span><span class="chev round">${IC.chev}</span></button>`; }).join('')
     + (all.length > n ? `<button class="more" data-act="toggleOpen" data-id="${col}">${open ? 'Mostrar menos' : 'Mostrar mais'} ${IC.down}</button>` : '')
     + (all.length ? '' : '<div class="muted">Nenhuma programação cadastrada.</div>')
-    + (can(col) ? `<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm sec2" data-act="new_${col}">+ Adicionar</button>${col === 'vmc' ? '<button class="btn sm" data-act="importar">⤓ Importar apostila</button>' : '<button class="btn sm" data-act="importarFds">⤓ Importar PDF de discursos</button>'}${isSup(meP()) ? '' : `<button class="btn sm" data-act="autoTudo" data-id="${col}">⚡ ${col === 'vmc' ? 'Preencher designações' : 'Designações mecânicas'}</button>`}</div>${isSup(meP()) ? '' : `<p class="small muted" style="margin:6px 2px 0">⚡ preenche só os campos vazios das próximas reuniões${col === 'vmc' ? ' (partes e designações mecânicas)' : ''}, seguindo as regras e o rodízio.</p>`}` : '');
+    + (() => { if (isSup(meP())) return ''; const ed = can(col), em = can('designacoes'); if (!ed && !em) return '';
+      return `<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">${ed ? `<button class="btn sm sec2" data-act="new_${col}">+ Adicionar</button>${col === 'vmc' ? '<button class="btn sm" data-act="importar">⤓ Importar apostila</button>' : '<button class="btn sm" data-act="importarFds">⤓ Importar PDF de discursos</button>'}` : ''}${ed && col === 'vmc' ? '<button class="btn sm" data-act="autoTudo" data-id="vmc|partes">⚡ Auto partes</button>' : ''}${em ? `<button class="btn sm" data-act="autoTudo" data-id="${col}|mec">⚡ Auto mecânicas</button>` : ''}</div>
+      <p class="small muted" style="margin:6px 2px 0">⚡ preenche só os campos vazios das próximas reuniões, seguindo as regras e o rodízio${col === 'vmc' ? '. <b>Auto partes</b>: partes da reunião; <b>Auto mecânicas</b>: áudio e vídeo, indicador, segurança e microfones' : ''}. Nada aparece para os irmãos até publicar.</p>`; })();
 }
 VIEWS.programas = () => {
   const carr = D.carrinho.filter(x => x.data >= today()).length;
@@ -755,12 +757,14 @@ async function autoMec(data) {
   await marcarHist(marcar, data);
   return marcar.length;
 }
-async function autoTudo(col) {
+async function autoTudo(arg) {
+  const [col, tipo] = String(arg).split('|');
+  if (tipo === 'partes' ? !can('vmc') : !can('designacoes')) return toast('Sem permissão');
   if (D.publicadores.filter(podeParte).length < 6) return toast('Marque "Irmão ou irmã" no cadastro dos publicadores antes');
-  busyToast('Preenchendo designações…'); let n = 0;
+  busyToast(tipo === 'partes' ? 'Preenchendo as partes…' : 'Preenchendo as designações mecânicas…'); let n = 0;
   const datas = D[col].filter(x => x.data >= today()).sort((a, b) => a.data.localeCompare(b.data));
-  for (const x of datas) { if (col === 'vmc') n += await autoVmc(x.id, true) || 0; n += await autoMec(x.data); }
-  toast(n ? `${n} designações preenchidas em ${datas.length} reuniões` : 'Tudo já estava preenchido');
+  for (const x of datas) n += (tipo === 'partes' ? await autoVmc(x.id, true) : await autoMec(x.data)) || 0;
+  toast(n ? `${n} ${tipo === 'partes' ? 'partes' : 'designações mecânicas'} preenchidas em ${datas.length} reuniões. Publique quando estiver tudo certo.` : 'Tudo já estava preenchido');
 }
 const busyToast = t => toast(t);
 const avisoMec = data => { if (!can('designacoes')) return ''; const c = conflitosMec(data); if (!c.length) return '';
