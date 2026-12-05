@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.21.2';
+const VERSAO = '1.21.3';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -1807,7 +1807,6 @@ async function start() {
     $('#cg_reload').onclick = async () => { try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) {} location.reload(); }; };
   window.__travou = travou; setTimeout(() => travou(), 12000);
   window.addEventListener('error', e => { if (/Carregando…/.test(($('#app') || {}).innerText || '')) travou(e.message + ' L' + e.lineno); });
-  window.addEventListener('unhandledrejection', e => { if (/Carregando…/.test(($('#app') || {}).innerText || '')) travou(String(e.reason && e.reason.message || e.reason)); });
   try { store = await initStore(); } catch (e) { console.error(e); store = new LocalStore(); toast('Sem conexão com o banco; usando dados locais'); }
   if (store.demo) seedDemo();
   // padrão: sempre que uma programação ou designação muda, quem tem parte na reunião sai da designação mecânica e entra outro irmão livre
