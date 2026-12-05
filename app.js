@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.21.5';
+const VERSAO = '1.21.6';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -1807,13 +1807,13 @@ Object.keys(FORMS).forEach(c => {
 
 // ================= início =================
 async function start() {
-  $('#app').innerHTML = '<div class="empty" style="margin:40vh 20px 0">Carregando…</div>';
+  if (!$('#app .zb-load')) $('#app').innerHTML = `<div class="zb-load"><div class="zb-load-in"><div class="zb-pin-wrap"><svg class="zb-pin" viewBox="0 0 60 80" aria-hidden="true"><path d="M30 77C30 77 6 48 6 30a24 24 0 0 1 48 0c0 18-24 47-24 47z" fill="#7ccfff" stroke="#0d0d0d" stroke-width="4" stroke-linejoin="round"/><circle cx="30" cy="30" r="9" fill="#0d0d0d"/></svg><div class="zb-shadow"></div></div><svg class="zb-road" viewBox="0 0 220 40" aria-hidden="true"><path d="M4 30 C 50 4, 90 4, 110 20 S 170 38, 216 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="10 10"/></svg><div class="zb-title">ZB <span>HUB</span></div><div class="zb-bar"><i></i></div><div class="zb-txt">Carregando<b>.</b><b>.</b><b>.</b></div></div></div>`;
   // se travar no carregamento, mostra o motivo e um botão para recarregar limpando o cache
-  const travou = msg => { const a = $('#app'); if (!a || !/Carregando…/.test(a.innerText) && !msg) return;
+  const travou = msg => { const a = $('#app'); if (!a || !a.querySelector('.zb-load') && !msg) return;
     a.innerHTML = `<div class="empty" style="margin:30vh 20px 0">${msg ? 'Ocorreu um erro ao abrir o app.<br><small style="word-break:break-all">' + esc(String(msg).slice(0, 300)) + '</small>' : 'Está demorando para carregar.'}<br><br><button class="btn" id="cg_reload">Recarregar</button></div>`;
     $('#cg_reload').onclick = async () => { try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) {} location.reload(); }; };
   window.__travou = travou; setTimeout(() => travou(), 12000);
-  window.addEventListener('error', e => { if (/Carregando…/.test(($('#app') || {}).innerText || '')) travou(e.message + ' L' + e.lineno); });
+  window.addEventListener('error', e => { if ($('#app .zb-load')) travou(e.message + ' L' + e.lineno); });
   try { store = await initStore(); } catch (e) { console.error(e); store = new LocalStore(); toast('Sem conexão com o banco; usando dados locais'); }
   if (store.demo) seedDemo();
   // padrão: sempre que uma programação ou designação muda, quem tem parte na reunião sai da designação mecânica e entra outro irmão livre

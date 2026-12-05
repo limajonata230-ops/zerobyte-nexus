@@ -346,3 +346,25 @@ img,canvas,video,svg{max-width:100%}
 /* puxar a tela além do fim: sem faixa clara — em cima fica azul (cabeçalho), embaixo fica preto (barra de abas) */
 html{background:linear-gradient(to bottom,#1446e0 0,#1446e0 50%,#0d0d0d 50%,#0d0d0d 100%)!important;background-attachment:fixed!important;overscroll-behavior:none}
 body{background-color:var(--paper);background-image:var(--hatch-light);min-height:100vh;min-height:100dvh;overscroll-behavior:none}
+
+/* ---------- tela de carregamento ---------- */
+.zb-load{position:fixed;inset:0;z-index:50;background:#1446e0;background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 2px,transparent 2px 9px);display:flex;align-items:center;justify-content:center;color:#fff}
+.zb-load-in{display:flex;flex-direction:column;align-items:center;gap:6px}
+.zb-pin-wrap{position:relative;height:110px;width:80px;display:flex;justify-content:center}
+.zb-pin{width:58px;height:78px;animation:zbBounce 1.1s cubic-bezier(.3,0,.4,1) infinite;filter:drop-shadow(4px 4px 0 #0d0d0d)}
+.zb-shadow{position:absolute;bottom:4px;left:50%;width:34px;height:8px;margin-left:-17px;border-radius:50%;background:rgba(0,0,0,.35);animation:zbShadow 1.1s cubic-bezier(.3,0,.4,1) infinite}
+.zb-road{width:200px;height:36px;margin-top:-6px}
+.zb-road path{animation:zbRoad .8s linear infinite}
+.zb-title{font-family:var(--display);font-size:54px;line-height:1;letter-spacing:.02em;text-shadow:4px 4px 0 #0d0d0d;margin-top:6px}
+.zb-title span{color:#7ccfff}
+.zb-bar{width:190px;height:12px;border:3px solid #0d0d0d;background:#fff;overflow:hidden;margin-top:10px;box-shadow:4px 4px 0 #0d0d0d}
+.zb-bar i{display:block;height:100%;width:40%;background:repeating-linear-gradient(115deg,#0d0d0d 0 6px,#7ccfff 6px 12px);animation:zbBar 1.2s ease-in-out infinite}
+.zb-txt{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;margin-top:10px}
+.zb-txt b{animation:zbDot 1.2s infinite;font-weight:800}
+.zb-txt b:nth-child(2){animation-delay:.2s}.zb-txt b:nth-child(3){animation-delay:.4s}
+@keyframes zbBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-26px)}}
+@keyframes zbShadow{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.55);opacity:.5}}
+@keyframes zbRoad{to{stroke-dashoffset:-20}}
+@keyframes zbBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+@keyframes zbDot{0%,100%{opacity:.2}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.zb-pin,.zb-shadow,.zb-road path,.zb-bar i,.zb-txt b{animation:none}}
