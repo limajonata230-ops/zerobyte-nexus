@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.21.3';
+const VERSAO = '1.21.4';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -144,6 +144,9 @@ function visibilidadeProg() {
   if (!PROG.every(c => RAW[c])) return;
   for (const c of PROG) D[c] = editaCol(c) ? RAW[c] : RAW[c].map(versaoPublica).filter(Boolean);
 }
+const avisoRasc = x => { if (!x) return ''; const st = 'background:#fff6d6;color:#0d0d0d;border:2px solid #0d0d0d';
+  return x.rascunho ? `<div class="banner" style="${st}">📝 <b>Não publicada:</b> só quem edita as designações vê esta reunião.</div>`
+    : x.pendente ? `<div class="banner" style="${st}">📝 <b>Alterada e não publicada:</b> os irmãos ainda veem a versão anterior. Publique em Programas.</div>` : ''; };
 const GRUPOS_PUB = { partes: { cols: ['vmc', 'fds'], t: 'Designações das reuniões', d: 'partes da Vida e Ministério e do fim de semana' }, mec: { cols: ['designacoes'], t: 'Designações mecânicas', d: 'áudio e vídeo, indicador, segurança e microfones' } };
 const pendentes = g => GRUPOS_PUB[g].cols.flatMap(c => (RAW[c] || []).filter(x => (x.rascunho || x.pendente) && x.data >= today()));
 function painelPublicar(so) {
