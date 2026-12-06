@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.21.6';
+const VERSAO = '1.21.7';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -1667,6 +1667,8 @@ async function parseEpub(buf, ref) {
 const issueOf = s => { const d = parse(s); let m = d.getMonth() + 1; if (m % 2 === 0) m -= 1; return `${d.getFullYear()}${pad(m)}`; };
 const issueLabel = k => { const y = k.slice(0, 4), m = Number(k.slice(4)); return `${MESES[m - 1]}–${MESES[m]} de ${y}`; };
 async function baixarApostila(issue) {
+  // 1º: cópia que o próprio site baixa do jw.org todo dia (sem bloqueio do navegador)
+  try { const r = await fetch(`apostilas/mwb_T_${issue}.epub`, { cache: 'no-store' }); if (r.ok && /epub|zip|octet/i.test(r.headers.get('content-type') || 'epub')) return parseEpub(await r.arrayBuffer(), `${issue.slice(0, 4)}-${issue.slice(4)}-15`); } catch (e) { }
   const api = `https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?output=json&pub=mwb&fileformat=EPUB&alllangs=0&langwritten=T&txtCMSLang=T&issue=${issue}`;
   const r = await fetch(api); if (!r.ok) throw new Error('api ' + r.status);
   const j = await r.json();
@@ -1717,7 +1719,7 @@ function abrirImportar() {
   };
   const busy = t => { res.innerHTML = `<div class="banner">${t}</div>`; };
   $('#ap_down').onclick = async () => { busy('Baixando a apostila do jw.org…');
-    try { show(await baixarApostila($('#ap_iss').value)); } catch (e) { console.error(e); res.innerHTML = '<div class="banner">Não consegui baixar direto por aqui. Baixe o arquivo EPUB no jw.org e use a opção 2, ou cole o texto na opção 3.</div>'; } };
+    try { show(await baixarApostila($('#ap_iss').value)); } catch (e) { console.error(e); res.innerHTML = '<div class="banner">Essa apostila ainda não está disponível. O app busca as novas no jw.org todo dia; se ela já saiu, tente de novo amanhã. Se precisar agora, baixe o EPUB no jw.org e use a opção 2.</div>'; } };
   $('#ap_file').onchange = async e => { const f = e.target.files[0]; if (!f) return;
     if (/\.jwpub$/i.test(f.name)) { res.innerHTML = '<div class="banner">O arquivo .jwpub é o formato do JW Library e é protegido, o app não consegue abrir. Baixe a apostila em <b>PDF</b> e escolha esse arquivo.</div>'; return; }
     busy('Lendo o arquivo…');

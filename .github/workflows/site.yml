@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * *'   # todo dia: busca as apostilas novas no jw.org
 
 concurrency: { group: site, cancel-in-progress: true }
 
@@ -19,6 +21,22 @@ jobs:
           mkdir public
           cp -r index.html style.css app.js config.js sw.js manifest.json terrgeo.js icons img public/
           ls -la public
+      - name: Baixar as apostilas Vida e Ministério (jw.org)
+        continue-on-error: true
+        run: |
+          mkdir -p public/apostilas
+          y=$(date -u +%Y); m=$((10#$(date -u +%m)))
+          [ $((m % 2)) -eq 0 ] && m=$((m - 1))
+          for k in -2 0 2 4; do
+            mm=$((m + k)); yy=$y
+            while [ $mm -lt 1 ]; do mm=$((mm + 12)); yy=$((yy - 1)); done
+            while [ $mm -gt 12 ]; do mm=$((mm - 12)); yy=$((yy + 1)); done
+            iss=$(printf "%d%02d" $yy $mm)
+            url=$(curl -fsS "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?output=json&pub=mwb&fileformat=EPUB&alllangs=0&langwritten=T&txtCMSLang=T&issue=$iss" | jq -r '.files.T.EPUB[0].file.url // empty' || true)
+            if [ -n "$url" ]; then curl -fsSL "$url" -o "public/apostilas/mwb_T_$iss.epub" && echo "ok $iss" || echo "falhou $iss"; else echo "ainda não saiu: $iss"; fi
+          done
+          ls public/apostilas | jq -R -s -c 'split("\n") | map(select(length > 0))' > public/apostilas/index.json
+          cat public/apostilas/index.json
       - name: Publicar no Firebase Hosting
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
