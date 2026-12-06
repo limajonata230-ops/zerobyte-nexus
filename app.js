@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.22.0';
+const VERSAO = '1.22.1';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -1598,6 +1598,9 @@ function parseApostila(text, ref = today()) {
     if (dm && MES_IDX[(dm[4] || '').toLowerCase()] !== undefined) {
       const mEnd = MES_IDX[dm[4].toLowerCase()], mStart = dm[2] && MES_IDX[dm[2].toLowerCase()] !== undefined ? MES_IDX[dm[2].toLowerCase()] : mEnd;
       const start = dm[5] ? iso(new Date(Number(dm[5]) - (mStart > mEnd ? 1 : 0), mStart, Number(dm[1]))) : nearestDate(Number(dm[1]), mStart, ref);
+      if (w) w.next = next;
+      const ja = weeks.find(x => x.semana === monday(start)); // "Continua na página 16": a mesma semana aparece de novo
+      if (ja) { w = ja; sec = null; next = ja.next || 1; continue; }
       w = { semana: monday(start), titulo: L, leitura: '', canticos: [], partes: [] }; weeks.push(w); sec = null; next = 1;
       const resto = L.slice(dm[0].length).trim(); if (resto.length > 3 && /\d/.test(resto)) { w.leitura = resto.toUpperCase(); continue; }
       const nx = lines[i + 1] || '';
