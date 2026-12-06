@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.21.8';
+const VERSAO = '1.21.9';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -1649,7 +1649,8 @@ async function pdfTexto(buf) {
       if (L === topo) { E.push(txt(L.its)); return; } // cabeçalho da página (data e leitura) vai inteiro
       const l = tx.filter(i => i.x + i.w / 2 < meio), r = tx.filter(i => i.x + i.w / 2 >= meio);
       const vao = l.length && r.length ? r[0].x - (l[l.length - 1].x + l[l.length - 1].w) : 0;
-      if (l.length && r.length && vao < L.fs * 1.2) { E.push(txt(L.its)); return; }
+      const inicioParte = r.length && /^\s*\d{1,2}\.\s/.test(txt(r)); // "5. Cultivando…" no começo da coluna da direita = outra coluna
+      if (l.length && r.length && vao < L.fs * 1.2 && !inicioParte) { E.push(txt(L.its)); return; }
       if (l.length) E.push(txt(L.its.filter(i => i.x + i.w / 2 < meio))); if (r.length) D2.push(txt(L.its.filter(i => i.x + i.w / 2 >= meio))); });
     [...E, ...D2].forEach(t => out.push(t.replace(/ı(?=[̀-ͯ])/g, 'i').normalize('NFC').replace(/\s+/g, ' ').trim()));
   }
