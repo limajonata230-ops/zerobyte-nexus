@@ -1,7 +1,7 @@
 /* App da Congregação — PWA (modo demonstração local ou Firebase) */
 (function () {
 'use strict';
-const VERSAO = '1.21.9';
+const VERSAO = '1.22.0';
 
 // ================= utilidades =================
 const $ = (s, r = document) => r.querySelector(s);
@@ -1588,7 +1588,9 @@ function arrumaCabecalho(l) {
   return `${m[1]}${m[2] ? ' DE ' + m[2] : ''}-${m[3]} DE ${m[4]}${resto ? ' ' + resto : ''}`;
 }
 function parseApostila(text, ref = today()) {
-  const lines = String(text).replace(/\r/g, '').split(/\n/).map(l => arrumaCabecalho(l.replace(/\s+/g, ' ').trim())).filter(Boolean);
+  // linha que juntou o fim de uma coluna com uma parte numerada da outra ("…Nome”. 5. Cultivando o interesse (2 min)") vira duas
+  const lines = String(text).replace(/\r/g, '').split(/\n/).flatMap(l => { const m = l.match(/^(.*?[.”"!?)])\s+(\d{1,2}\.\s+\S.*\(\d{1,2}\s*min.*)$/); return m && !/^\d{1,2}\.\s/.test(m[1]) ? [m[1], m[2]] : [l]; })
+    .map(l => arrumaCabecalho(l.replace(/\s+/g, ' ').trim())).filter(Boolean);
   const weeks = []; let w = null, sec = null, next = 1;
   const minIn = i => { for (let k = i; k < Math.min(i + 3, lines.length); k++) { const m = lines[k].match(/\((\d{1,2})\s*min/i); if (m) return Number(m[1]); if (k > i && /^\d{1,2}\.\s/.test(lines[k])) break; } return 0; };
   for (let i = 0; i < lines.length; i++) {
@@ -1607,12 +1609,16 @@ function parseApostila(text, ref = today()) {
     (L.match(/c[âa]ntico\s+(\d{1,3})/gi) || []).forEach(c => { const n = c.match(/\d+/)[0];
       if (/coment[áa]rios iniciais/i.test(L)) w.cIni = w.cIni || n; else if (/coment[áa]rios finais/i.test(L) || (w.cMeio && sec === 'vida' && w.partes.some(p => /estudo b[ií]blico/i.test(p.t)))) w.cFim = n; else w.cMeio = w.cMeio || n; w.canticos.push(n); });
     const pm = sec && L.match(/^(\d{1,2})\.\s*(.+)$/);
-    if (pm && Number(pm[1]) === next) {
+    const num = pm && Number(pm[1]), temMin = pm && /\(\d{1,2}\s*min/i.test(lines.slice(i, i + 3).join(' '));
+    if (pm && (num === next || (num > next && num <= next + 3 && temMin)) && !w.partes.some(p => p.num === num)) {
       let t = pm[2]; for (let k = 1; k <= 2 && !/\(\d{1,2}\s*min/i.test(t) && lines[i + k] && !/^\d{1,2}\.\s/.test(lines[i + k]); k++) t += ' ' + lines[i + k];
       t = t.replace(/\s*\(\d{1,2}\s*min\.?\).*$/i, '').trim();
-      w.partes.push({ s: sec, t, m: minIn(i) }); next++;
+      w.partes.push({ s: sec, t, m: minIn(i), num }); while (w.partes.some(p => p.num === next)) next++;
     }
   }
+  // partes fora de ordem (coluna trocada): ordena pelo número e corrige a seção pela parte anterior
+  const ORD = { tesouros: 0, ministerio: 1, vida: 2 };
+  weeks.forEach(x => { x.partes.sort((a, b) => a.num - b.num); x.partes.forEach((p, k) => { const ant = x.partes[k - 1]; if (ant && ORD[p.s] < ORD[ant.s]) p.s = ant.s; }); x.partes.forEach(p => delete p.num); });
   weeks.forEach(x => { if (x.cIni || x.cMeio || x.cFim) x.canticos = [x.cIni || x.canticos[0] || '', x.cMeio || '', x.cFim || ''].filter((v, i, a) => i < 2 || v); });
   const byWeek = {};
   weeks.filter(x => x.partes.length >= 3).forEach(x => { if (!byWeek[x.semana] || byWeek[x.semana].partes.length < x.partes.length) byWeek[x.semana] = x; });
