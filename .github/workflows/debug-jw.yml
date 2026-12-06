@@ -1,9 +1,0 @@
-name: debug jw
-on: workflow_dispatch
-jobs:
-  d:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          for u in "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?output=json&pub=mwb&fileformat=EPUB&alllangs=0&langwritten=T&txtCMSLang=T&issue=202611" "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?output=json&pub=mwb&langwritten=T&issue=202611" "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?output=json&pub=mwb&fileformat=PDF&langwritten=T&issue=202701" "https://www.jw.org/pt/biblioteca/jw-apostila-do-mes/"; do
-            echo "== $u"; curl -sS -A "Mozilla/5.0" -o /tmp/r -w "%{http_code}\n" "$u"; head -c 600 /tmp/r; echo; done

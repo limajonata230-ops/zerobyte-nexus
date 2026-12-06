@@ -32,8 +32,14 @@ jobs:
             while [ $mm -lt 1 ]; do mm=$((mm + 12)); yy=$((yy - 1)); done
             while [ $mm -gt 12 ]; do mm=$((mm - 12)); yy=$((yy + 1)); done
             iss=$(printf "%d%02d" $yy $mm)
-            url=$(curl -fsS "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?output=json&pub=mwb&fileformat=EPUB&alllangs=0&langwritten=T&txtCMSLang=T&issue=$iss" | jq -r '.files.T.EPUB[0].file.url // empty' || true)
-            if [ -n "$url" ]; then curl -fsSL "$url" -o "public/apostilas/mwb_T_$iss.epub" && echo "ok $iss" || echo "falhou $iss"; else echo "ainda não saiu: $iss"; fi
+            api="https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?output=json&pub=mwb&langwritten=T&issue=$iss"
+            j=$(curl -fsS -A "Mozilla/5.0" "$api" || true)
+            for fmt in PDF EPUB; do
+              ext=$(echo $fmt | tr A-Z a-z)
+              url=$(echo "$j" | jq -r --arg f "$fmt" '[.files.T[$f][]? | select(.title=="Normal" or true)][0].file.url // empty' 2>/dev/null || true)
+              if [ -n "$url" ]; then curl -fsSL -A "Mozilla/5.0" "$url" -o "public/apostilas/mwb_T_$iss.$ext" && echo "ok $iss $fmt" || echo "falhou $iss $fmt"; fi
+            done
+            [ -z "$j" ] && echo "ainda não saiu: $iss"
           done
           ls public/apostilas | jq -R -s -c 'split("\n") | map(select(length > 0))' > public/apostilas/index.json
           cat public/apostilas/index.json
